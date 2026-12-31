@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Energy intelligence platform for the Brazilian electricity sector"
 readme = "README.md"
 requires-python = ">=3.11"
+dependencies = ["duckdb>=2.0", "requests>=2.32"]
 license = "LicenseRef-MITNC-1.0"
 classifiers = [
     "Programming Language :: Python :: 3",
