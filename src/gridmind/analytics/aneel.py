@@ -41,3 +41,39 @@ def get_national_summary(
     finally:
         connection.close()
 
+
+def get_summary_by_state(
+    source: Path = PROCESSED_FILE,
+) -> list[dict]:
+    if not source.exists():
+        raise FileNotFoundError(source)
+
+    connection = duckdb.connect()
+
+    try:
+        result = connection.execute(
+            """
+            SELECT
+                uf,
+                COUNT(*) AS total_empreendimentos,
+                SUM(potencia_instalada_kw) AS potencia_total_kw,
+                AVG(potencia_instalada_kw) AS potencia_media_kw
+            FROM read_parquet(?)
+            GROUP BY uf
+            ORDER BY potencia_total_kw DESC
+            """,
+            [str(source.resolve())],
+        ).fetchall()
+
+        return [
+            {
+                "uf": row[0],
+                "total_empreendimentos": row[1],
+                "potencia_total_mw": float(row[2] / 1000),
+                "potencia_media_kw": float(row[3]),
+            }
+            for row in result
+        ]
+
+    finally:
+        connection.close()

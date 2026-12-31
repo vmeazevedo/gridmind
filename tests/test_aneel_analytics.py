@@ -1,7 +1,10 @@
 ﻿import duckdb
 import pytest
 
-from gridmind.analytics.aneel import get_national_summary
+from gridmind.analytics.aneel import (
+    get_national_summary,
+    get_summary_by_state,
+)
 
 
 def create_parquet(path):
@@ -47,3 +50,34 @@ def test_get_national_summary_returns_correct_metrics(tmp_path):
 def test_get_national_summary_raises_when_file_is_missing(tmp_path):
     with pytest.raises(FileNotFoundError):
         get_national_summary(tmp_path / "missing.parquet")
+
+
+def test_get_summary_by_state_returns_correct_metrics(tmp_path):
+    file_path = tmp_path / "states.parquet"
+    connection = duckdb.connect()
+
+    connection.execute(
+        f"""
+        COPY (
+            SELECT 'SP' AS uf, 100.0 AS potencia_instalada_kw
+            UNION ALL
+            SELECT 'SP', 300.0
+            UNION ALL
+            SELECT 'RJ', 200.0
+        )
+        TO '{file_path.as_posix()}'
+        (FORMAT PARQUET)
+        """
+    )
+    connection.close()
+
+    result = get_summary_by_state(file_path)
+
+    assert len(result) == 2
+    assert result[0]["uf"] == "SP"
+    assert result[0]["total_empreendimentos"] == 2
+    assert result[0]["potencia_total_mw"] == pytest.approx(0.4)
+    assert result[0]["potencia_media_kw"] == pytest.approx(200.0)
+    assert result[1]["uf"] == "RJ"
+    assert result[1]["total_empreendimentos"] == 1
+    assert result[0]["potencia_total_mw"] > result[1]["potencia_total_mw"]
