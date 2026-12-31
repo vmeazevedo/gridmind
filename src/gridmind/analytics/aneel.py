@@ -1,19 +1,14 @@
 ﻿from pathlib import Path
-
 import duckdb
-
 
 PROCESSED_FILE = Path("data/processed/aneel_mmgd.parquet")
 
 
-def get_national_summary(
-    source: Path = PROCESSED_FILE,
-) -> dict:
+def get_national_summary(source: Path = PROCESSED_FILE) -> dict:
     if not source.exists():
         raise FileNotFoundError(source)
 
     connection = duckdb.connect()
-
     try:
         result = connection.execute(
             """
@@ -28,7 +23,6 @@ def get_national_summary(
             """,
             [str(source.resolve())],
         ).fetchone()
-
         return {
             "total_empreendimentos": result[0],
             "potencia_total_mw": float(result[1] / 1000),
@@ -37,7 +31,6 @@ def get_national_summary(
             "estados": result[4],
             "distribuidoras": result[5],
         }
-
     finally:
         connection.close()
 
@@ -49,7 +42,6 @@ def get_summary_by_state(
         raise FileNotFoundError(source)
 
     connection = duckdb.connect()
-
     try:
         result = connection.execute(
             """
@@ -74,6 +66,40 @@ def get_summary_by_state(
             }
             for row in result
         ]
+    finally:
+        connection.close()
 
+
+def get_summary_by_modality(
+    source: Path = PROCESSED_FILE,
+) -> list[dict]:
+    if not source.exists():
+        raise FileNotFoundError(source)
+
+    connection = duckdb.connect()
+    try:
+        result = connection.execute(
+            """
+            SELECT
+                modalidade,
+                COUNT(*) AS total_empreendimentos,
+                SUM(potencia_instalada_kw) AS potencia_total_kw,
+                AVG(potencia_instalada_kw) AS potencia_media_kw
+            FROM read_parquet(?)
+            GROUP BY modalidade
+            ORDER BY potencia_total_kw DESC
+            """,
+            [str(source.resolve())],
+        ).fetchall()
+
+        return [
+            {
+                "modalidade": row[0],
+                "total_empreendimentos": row[1],
+                "potencia_total_mw": float(row[2] / 1000),
+                "potencia_media_kw": float(row[3]),
+            }
+            for row in result
+        ]
     finally:
         connection.close()

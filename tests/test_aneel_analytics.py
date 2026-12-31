@@ -81,3 +81,39 @@ def test_get_summary_by_state_returns_correct_metrics(tmp_path):
     assert result[1]["uf"] == "RJ"
     assert result[1]["total_empreendimentos"] == 1
     assert result[0]["potencia_total_mw"] > result[1]["potencia_total_mw"]
+
+def test_get_summary_by_modality_returns_correct_metrics(tmp_path):
+    file_path = tmp_path / "modalities.parquet"
+    connection = duckdb.connect()
+
+    connection.execute(
+        f"""
+        COPY (
+            SELECT 'Geracao na propria UC' AS modalidade,
+                   100.0 AS potencia_instalada_kw
+            UNION ALL
+            SELECT 'Geracao na propria UC', 300.0
+            UNION ALL
+            SELECT 'Compartilhada', 500.0
+            UNION ALL
+            SELECT 'Auto consumo remoto', 200.0
+        )
+        TO '{file_path.as_posix()}'
+        (FORMAT PARQUET)
+        """
+    )
+    connection.close()
+
+    from gridmind.analytics.aneel import get_summary_by_modality
+
+    result = get_summary_by_modality(file_path)
+
+    assert len(result) == 3
+    assert result[0]["modalidade"] == "Compartilhada"
+    assert result[0]["total_empreendimentos"] == 1
+    assert result[0]["potencia_total_mw"] == pytest.approx(0.5)
+    assert result[1]["modalidade"] == "Geracao na propria UC"
+    assert result[1]["total_empreendimentos"] == 2
+    assert result[1]["potencia_total_mw"] == pytest.approx(0.4)
+    assert result[1]["potencia_media_kw"] == pytest.approx(200.0)
+    assert result[0]["potencia_total_mw"] > result[1]["potencia_total_mw"]
