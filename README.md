@@ -5,11 +5,11 @@
 
 GridMind is a source-available project designed to collect, process, analyze, and explore publicly available data from the Brazilian electricity sector.
 
-The project combines data engineering, analytical modeling, and artificial intelligence to make energy-sector information more accessible, structured, and useful.
+The project combines data engineering, analytical modeling, APIs, interactive dashboards, and artificial intelligence to make energy-sector information more accessible, structured, and useful.
 
 ## Project Vision
 
-Build a self-hosted intelligence platform for the Brazilian electricity sector, enabling users to explore public energy data through reproducible pipelines, analytical queries, APIs, and AI-powered interactions.
+Build a self-hosted intelligence platform for the Brazilian electricity sector, enabling users to explore public energy data through reproducible pipelines, analytical queries, APIs, dashboards, and AI-powered interactions.
 
 ## Initial Scope
 
@@ -24,19 +24,23 @@ The first development milestone focuses on **Distributed Generation (MMGD)** in 
 - Analytical dataset generation in Parquet format.
 - National and state-level indicators.
 - Analysis by generation modality, energy source, consumption class, and electricity distributor.
-- Cross-dimensional analysis, including state ? modality, state ? consumption class, and distributor ? modality.
+- Cross-dimensional analysis, including state × modality, state × consumption class, and distributor × modality.
 - Market concentration indicators, including CR4, CR10, and HHI.
 - Statistical power outlier detection using a stratified log-IQR methodology.
 - Centralized DuckDB query connection management.
 - Dataset quality assessment with 19 validation checks and JSON reporting.
 - Application service layer separating business orchestration from HTTP.
-- Versioned REST API exposing analytics and quality assessment.
+- Versioned REST API exposing analytics, filter options, and quality assessment.
+- Global multi-select filters for state (UF), generation modality, consumption class, and distributor.
+- Consistent filter behavior across analytics: OR within each selected dimension and AND across dimensions.
+- Interactive Streamlit dashboard with Overview, Market, Generation, and Data Quality sections.
+- Interactive charts and tables for indicators, market concentration, distributors, modalities, and energy sources.
 - Interactive API documentation through OpenAPI, Swagger UI, and ReDoc.
 
 ### Planned Capabilities
 
 - Integration with additional electricity-sector datasets.
-- Interactive dashboards and geographic visualizations.
+- Geographic visualizations.
 - AI-powered data exploration and regulatory knowledge retrieval.
 - Expanded analytical models and data quality rules.
 
@@ -47,6 +51,7 @@ The API is built with FastAPI and exposes the following endpoints:
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/health` | API health check |
+| GET | `/api/v1/analytics/filters` | Available values for global filters |
 | GET | `/api/v1/analytics/national` | National indicators |
 | GET | `/api/v1/analytics/states` | Indicators by state |
 | GET | `/api/v1/analytics/modalities` | Indicators by modality |
@@ -61,12 +66,40 @@ The API is built with FastAPI and exposes the following endpoints:
 | GET | `/api/v1/analytics/power-outliers` | Statistical power outlier analysis |
 | GET | `/api/v1/quality` | Dataset quality assessment |
 
-The outlier endpoint accepts optional query parameters:
+### Global Analytics Filters
+
+All analytics endpoints accept the following optional query parameters:
+
+- `ufs`: one or more state codes.
+- `modalidades`: one or more generation modalities.
+- `classes_consumo`: one or more consumption classes.
+- `distribuidoras`: one or more distributor codes.
+
+Selections within the same dimension use OR logic; different dimensions are combined with AND logic. Parameters can be repeated to select multiple values. For example:
+
+```text
+/api/v1/analytics/national?ufs=SP&ufs=MG&modalidades=GERACAO_COMPARTILHADA
+```
+
+The filter options endpoint returns the available values from the current dataset. Dataset quality assessment intentionally runs against the full dataset and is not affected by analytics filters.
+
+The outlier endpoint also accepts:
 
 - `min_group_size` (default: `30`, minimum: `1`).
 - `extreme_threshold_kw` (default: `4000.0`, must be positive).
 
 Interactive documentation is available at `/docs` (Swagger UI) and `/redoc`.
+
+## Dashboard
+
+The interactive dashboard is built with Streamlit and Plotly. It includes:
+
+- **Overview:** national indicators, state comparisons, generation modalities, and market concentration.
+- **Market:** distributor rankings, market shares, CR4, CR10, and HHI.
+- **Generation:** analysis by modality and energy source.
+- **Data Quality:** on-demand execution of dataset validation checks.
+
+Global multi-select filters are available in the sidebar and apply to the Overview, Market, and Generation sections. The Data Quality section always evaluates the complete dataset.
 
 ## Installation
 
@@ -85,7 +118,7 @@ Activate it:
 
 **Windows PowerShell**
 ```powershell
-.venv\Scripts\Activate.ps1
+.venv\\Scripts\\Activate.ps1
 ```
 
 **Linux / macOS**
@@ -93,10 +126,10 @@ Activate it:
 source .venv/bin/activate
 ```
 
-Install the project with API and development dependencies:
+Install the API, dashboard, and development dependencies:
 
 ```bash
-python -m pip install -e ".[api,dev]"
+python -m pip install -e ".[api,dashboard,dev]"
 ```
 
 ## Running the API
@@ -108,7 +141,7 @@ The API expects the processed ANEEL dataset at:
 After generating the dataset through the ingestion and transformation pipeline, start the development server:
 
 ```bash
-uvicorn gridmind.api.app:app --reload
+python -m uvicorn gridmind.api.app:app --reload
 ```
 
 By default, the server is available at `http://127.0.0.1:8000`.
@@ -116,6 +149,30 @@ By default, the server is available at `http://127.0.0.1:8000`.
 Check `http://127.0.0.1:8000/health` and open `http://127.0.0.1:8000/docs` for the interactive API documentation.
 
 The API does not load or validate the dataset at startup. Dataset-dependent operations return HTTP 503 when the processed dataset is unavailable.
+
+## Running the Dashboard
+
+Start the API first, then launch Streamlit in a second terminal:
+
+```bash
+python -m streamlit run src/gridmind/dashboard/app.py
+```
+
+The dashboard is available at `http://localhost:8501` and connects to the API at `http://127.0.0.1:8000` by default.
+
+To use a different API address, set the `GRIDMIND_API_URL` environment variable before starting the dashboard.
+
+**Windows PowerShell**
+```powershell
+$env:GRIDMIND_API_URL = "http://127.0.0.1:8000"
+python -m streamlit run src/gridmind/dashboard/app.py
+```
+
+**Linux / macOS**
+```bash
+export GRIDMIND_API_URL="http://127.0.0.1:8000"
+python -m streamlit run src/gridmind/dashboard/app.py
+```
 
 ## Running Tests
 
@@ -135,9 +192,9 @@ python -m pytest -q -W error
 
 The project prioritizes publicly available datasets from:
 
-- ANEEL ? Brazilian Electricity Regulatory Agency.
-- ONS ? Brazilian National System Operator.
-- CCEE ? Brazilian Chamber of Electric Energy Commercialization.
+- ANEEL — Brazilian Electricity Regulatory Agency.
+- ONS — Brazilian National System Operator.
+- CCEE — Brazilian Chamber of Electric Energy Commercialization.
 
 ## Technology
 
@@ -147,6 +204,8 @@ The project prioritizes publicly available datasets from:
 - DuckDB
 - Parquet
 - FastAPI
+- Streamlit
+- Plotly
 - Uvicorn
 - Pydantic
 - pytest
@@ -172,11 +231,11 @@ The technology stack may evolve as the project develops.
 
 ## Project Status
 
-**Early development ? ANEEL MMGD ingestion, transformation, analytics, data quality assessment, query engine, and REST API implemented.**
+**Early development — ANEEL MMGD ingestion, transformation, analytics, data quality assessment, query engine, REST API, and interactive dashboard implemented.**
 
-The initial data platform is operational, covering ingestion, processing, analytical queries, quality assessment, and HTTP access to the analytical capabilities.
+The initial data platform is operational, covering ingestion, processing, analytical queries, global analytics filters, quality assessment, API access, and interactive dashboard exploration.
 
-Dashboards, additional data sources, and AI capabilities remain under development.
+Additional data sources, geographic visualizations, and AI capabilities remain under development.
 
 ## License
 
