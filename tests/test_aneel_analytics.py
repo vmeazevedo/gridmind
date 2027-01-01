@@ -286,3 +286,50 @@ def test_get_summary_by_consumption_class_and_modality(tmp_path):
     assert abs(
         sum(item["participacao_percentual"] for item in result) - 100.0
     ) < 1e-9
+
+
+def test_get_summary_by_consumption_class(tmp_path):
+    from gridmind.analytics.aneel import get_summary_by_consumption_class
+
+    source = tmp_path / "consumption_classes.parquet"
+    connection = duckdb.connect()
+
+    try:
+        connection.execute("""
+            COPY (
+                SELECT * FROM (VALUES
+                    ('Residencial', 1000.0),
+                    ('Residencial ', 3000.0),
+                    ('Comercial', 2000.0),
+                    ('Rural', 1000.0),
+                    (NULL, 1000.0)
+                ) AS t(classe_consumo, potencia_instalada_kw)
+            ) TO ? (FORMAT PARQUET)
+        """, [str(source)])
+    finally:
+        connection.close()
+
+    result = get_summary_by_consumption_class(source)
+
+    assert len(result) == 4
+    assert result[0]["classe_consumo"] == "Residencial"
+    assert result[0]["total_empreendimentos"] == 2
+    assert result[0]["potencia_total_mw"] == 4.0
+    assert result[0]["potencia_media_kw"] == 2000.0
+    assert abs(result[0]["participacao_percentual"] - 50.0) < 1e-9
+
+    assert result[1]["classe_consumo"] == "Comercial"
+    assert result[1]["potencia_total_mw"] == 2.0
+
+    remaining = {
+        item["classe_consumo"]: item["potencia_total_mw"]
+        for item in result[2:]
+    }
+    assert remaining == {
+        "Rural": 1.0,
+        "NAO_INFORMADO": 1.0,
+    }
+
+    assert abs(
+        sum(item["participacao_percentual"] for item in result) - 100.0
+    ) < 1e-9
