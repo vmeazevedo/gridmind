@@ -1,16 +1,12 @@
 from pathlib import Path
-import duckdb
+from gridmind.query import PROCESSED_FILE, QueryEngine
 
-PROCESSED_FILE = Path("data/processed/aneel_mmgd.parquet")
 
 
 def get_national_summary(source: Path = PROCESSED_FILE) -> dict:
-    if not source.exists():
-        raise FileNotFoundError(source)
 
-    connection = duckdb.connect()
-    try:
-        result = connection.execute(
+    with QueryEngine(source) as engine:
+        result = engine.execute(
             """
             SELECT
                 COUNT(*) AS total_empreendimentos,
@@ -21,7 +17,7 @@ def get_national_summary(source: Path = PROCESSED_FILE) -> dict:
                 COUNT(DISTINCT distribuidora_codigo) AS distribuidoras
             FROM read_parquet(?)
             """,
-            [str(source.resolve())],
+            [engine.source_parameter],
         ).fetchone()
         return {
             "total_empreendimentos": result[0],
@@ -31,19 +27,14 @@ def get_national_summary(source: Path = PROCESSED_FILE) -> dict:
             "estados": result[4],
             "distribuidoras": result[5],
         }
-    finally:
-        connection.close()
 
 
 def get_summary_by_state(
     source: Path = PROCESSED_FILE,
 ) -> list[dict]:
-    if not source.exists():
-        raise FileNotFoundError(source)
 
-    connection = duckdb.connect()
-    try:
-        result = connection.execute(
+    with QueryEngine(source) as engine:
+        result = engine.execute(
             """
             SELECT
                 uf,
@@ -54,7 +45,7 @@ def get_summary_by_state(
             GROUP BY uf
             ORDER BY potencia_total_kw DESC
             """,
-            [str(source.resolve())],
+            [engine.source_parameter],
         ).fetchall()
 
         return [
@@ -66,19 +57,14 @@ def get_summary_by_state(
             }
             for row in result
         ]
-    finally:
-        connection.close()
 
 
 def get_summary_by_modality(
     source: Path = PROCESSED_FILE,
 ) -> list[dict]:
-    if not source.exists():
-        raise FileNotFoundError(source)
 
-    connection = duckdb.connect()
-    try:
-        result = connection.execute(
+    with QueryEngine(source) as engine:
+        result = engine.execute(
             """
             SELECT
                 modalidade,
@@ -89,7 +75,7 @@ def get_summary_by_modality(
             GROUP BY modalidade
             ORDER BY potencia_total_kw DESC
             """,
-            [str(source.resolve())],
+            [engine.source_parameter],
         ).fetchall()
 
         return [
@@ -101,18 +87,13 @@ def get_summary_by_modality(
             }
             for row in result
         ]
-    finally:
-        connection.close()
 
 def get_summary_by_state_and_modality(
     source: Path = PROCESSED_FILE,
 ) -> list[dict]:
-    if not source.exists():
-        raise FileNotFoundError(source)
 
-    connection = duckdb.connect()
-    try:
-        result = connection.execute(
+    with QueryEngine(source) as engine:
+        result = engine.execute(
             """
             SELECT
                 uf,
@@ -124,7 +105,7 @@ def get_summary_by_state_and_modality(
             GROUP BY uf, modalidade
             ORDER BY uf, potencia_total_kw DESC
             """,
-            [str(source.resolve())],
+            [engine.source_parameter],
         ).fetchall()
 
         return [
@@ -137,18 +118,13 @@ def get_summary_by_state_and_modality(
             }
             for row in result
         ]
-    finally:
-        connection.close()
 
 def get_summary_by_distributor(
     source: Path = PROCESSED_FILE,
 ) -> list[dict]:
-    if not source.exists():
-        raise FileNotFoundError(source)
 
-    connection = duckdb.connect()
-    try:
-        result = connection.execute(
+    with QueryEngine(source) as engine:
+        result = engine.execute(
             """
             SELECT
                 COALESCE(distribuidora_codigo, 'NAO_INFORMADO')
@@ -162,7 +138,7 @@ def get_summary_by_distributor(
             GROUP BY 1, 2
             ORDER BY potencia_total_kw DESC
             """,
-            [str(source.resolve())],
+            [engine.source_parameter],
         ).fetchall()
 
         return [
@@ -175,19 +151,14 @@ def get_summary_by_distributor(
             }
             for row in result
         ]
-    finally:
-        connection.close()
 
 
 def get_summary_by_energy_source(
     source: Path = PROCESSED_FILE,
 ) -> list[dict]:
-    if not source.exists():
-        raise FileNotFoundError(source)
 
-    connection = duckdb.connect()
-    try:
-        result = connection.execute(
+    with QueryEngine(source) as engine:
+        result = engine.execute(
             """
             WITH source_summary AS (
                 SELECT
@@ -208,7 +179,7 @@ def get_summary_by_energy_source(
             FROM source_summary
             ORDER BY potencia_total_kw DESC
             """,
-            [str(source.resolve())],
+            [engine.source_parameter],
         ).fetchall()
 
         return [
@@ -221,19 +192,14 @@ def get_summary_by_energy_source(
             }
             for row in result
         ]
-    finally:
-        connection.close()
 
 
 def get_summary_by_consumption_class_and_modality(
     source: Path = PROCESSED_FILE,
 ) -> list[dict]:
-    if not source.exists():
-        raise FileNotFoundError(source)
 
-    connection = duckdb.connect()
-    try:
-        result = connection.execute(
+    with QueryEngine(source) as engine:
+        result = engine.execute(
             """
             WITH grouped_data AS (
                 SELECT
@@ -263,7 +229,7 @@ def get_summary_by_consumption_class_and_modality(
             FROM grouped_data
             ORDER BY potencia_total_kw DESC
             """,
-            [str(source.resolve())],
+            [engine.source_parameter],
         ).fetchall()
 
         return [
@@ -277,19 +243,14 @@ def get_summary_by_consumption_class_and_modality(
             }
             for row in result
         ]
-    finally:
-        connection.close()
 
 
 def get_summary_by_consumption_class(
     source: Path = PROCESSED_FILE,
 ) -> list[dict]:
-    if not source.exists():
-        raise FileNotFoundError(source)
 
-    connection = duckdb.connect()
-    try:
-        result = connection.execute(
+    with QueryEngine(source) as engine:
+        result = engine.execute(
             """
             WITH grouped_data AS (
                 SELECT
@@ -314,7 +275,7 @@ def get_summary_by_consumption_class(
             FROM grouped_data
             ORDER BY potencia_total_kw DESC
             """,
-            [str(source.resolve())],
+            [engine.source_parameter],
         ).fetchall()
 
         return [
@@ -327,19 +288,14 @@ def get_summary_by_consumption_class(
             }
             for row in result
         ]
-    finally:
-        connection.close()
 
 
 def get_summary_by_state_and_consumption_class(
     source: Path = PROCESSED_FILE,
 ) -> list[dict]:
-    if not source.exists():
-        raise FileNotFoundError(source)
 
-    connection = duckdb.connect()
-    try:
-        result = connection.execute(
+    with QueryEngine(source) as engine:
+        result = engine.execute(
             """
             WITH grouped_data AS (
                 SELECT
@@ -369,7 +325,7 @@ def get_summary_by_state_and_consumption_class(
             FROM grouped_data
             ORDER BY potencia_total_kw DESC
             """,
-            [str(source.resolve())],
+            [engine.source_parameter],
         ).fetchall()
 
         return [
@@ -383,19 +339,14 @@ def get_summary_by_state_and_consumption_class(
             }
             for row in result
         ]
-    finally:
-        connection.close()
 
 
 def get_summary_by_distributor_and_modality(
     source: Path = PROCESSED_FILE,
 ) -> list[dict]:
-    if not source.exists():
-        raise FileNotFoundError(source)
 
-    connection = duckdb.connect()
-    try:
-        result = connection.execute(
+    with QueryEngine(source) as engine:
+        result = engine.execute(
             """
             WITH grouped_data AS (
                 SELECT
@@ -430,7 +381,7 @@ def get_summary_by_distributor_and_modality(
             FROM grouped_data
             ORDER BY potencia_total_kw DESC
             """,
-            [str(source.resolve())],
+            [engine.source_parameter],
         ).fetchall()
 
         return [
@@ -445,20 +396,15 @@ def get_summary_by_distributor_and_modality(
             }
             for row in result
         ]
-    finally:
-        connection.close()
 
 
 
 def get_market_concentration_by_distributor(
     source: Path = PROCESSED_FILE,
 ) -> dict:
-    if not source.exists():
-        raise FileNotFoundError(source)
 
-    connection = duckdb.connect()
-    try:
-        rows = connection.execute(
+    with QueryEngine(source) as engine:
+        rows = engine.execute(
             """
             WITH normalized_data AS (
                 SELECT
@@ -506,7 +452,7 @@ def get_market_concentration_by_distributor(
             FROM distributor_summary
             ORDER BY potencia_total_kw DESC
             """,
-            [str(source.resolve())],
+            [engine.source_parameter],
         ).fetchall()
 
         potencia_total_kw = sum(
@@ -546,8 +492,6 @@ def get_market_concentration_by_distributor(
             "hhi": sum(share ** 2 for share in participacoes),
             "ranking": ranking,
         }
-    finally:
-        connection.close()
 
 
 def get_power_outlier_analysis(
@@ -564,8 +508,6 @@ def get_power_outlier_analysis(
     A classificação é estatística e não representa diagnóstico
     de irregularidade cadastral ou regulatória.
     """
-    if not source.exists():
-        raise FileNotFoundError(source)
 
     if min_group_size < 1:
         raise ValueError("min_group_size deve ser maior que zero.")
@@ -573,12 +515,11 @@ def get_power_outlier_analysis(
     if extreme_threshold_kw <= 0:
         raise ValueError("extreme_threshold_kw deve ser positivo.")
 
-    connection = duckdb.connect()
+    with QueryEngine(source) as engine:
 
-    try:
-        file = str(source.resolve())
+        file = engine.source_parameter
 
-        totals = connection.execute(
+        totals = engine.execute(
             """
             SELECT
                 COUNT(*) AS total_registros,
@@ -597,7 +538,7 @@ def get_power_outlier_analysis(
             [extreme_threshold_kw, file],
         ).fetchone()
 
-        rows = connection.execute(
+        rows = engine.execute(
             """
             WITH valid_data AS (
                 SELECT
@@ -720,6 +661,3 @@ def get_power_outlier_analysis(
             "metodo": "IQR_LOG_MODALIDADE_PORTE",
             "grupos": groups,
         }
-
-    finally:
-        connection.close()

@@ -2,10 +2,10 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
-import duckdb
+from gridmind.query import PROCESSED_FILE, QueryEngine
 
 
-PROCESSED_FILE = Path("data/processed/aneel_mmgd.parquet")
+
 
 ANEEL_DATASET_ID = "relacao-de-empreendimentos-de-geracao-distribuida"
 ANEEL_METADATA_API = (
@@ -70,16 +70,11 @@ def assess_aneel_quality(source: Path = PROCESSED_FILE) -> dict:
     """Assess an ANEEL MMGD Parquet dataset without modifying its contents."""
     source = Path(source)
 
-    if not source.exists():
-        raise FileNotFoundError(source)
-
-    connection = duckdb.connect()
-
-    try:
+    with QueryEngine(source) as engine:
         parquet = "read_parquet(?)"
-        parameters = [str(source.resolve())]
+        parameters = [engine.source_parameter]
 
-        schema = connection.execute(
+        schema = engine.execute(
             f"DESCRIBE SELECT * FROM {parquet}",
             parameters,
         ).fetchall()
@@ -93,7 +88,7 @@ def assess_aneel_quality(source: Path = PROCESSED_FILE) -> dict:
                 + ", ".join(missing_columns)
             )
 
-        total = connection.execute(
+        total = engine.execute(
             f"SELECT COUNT(*) FROM {parquet}",
             parameters,
         ).fetchone()[0]
@@ -104,7 +99,7 @@ def assess_aneel_quality(source: Path = PROCESSED_FILE) -> dict:
         checks = []
 
         def count_where(condition):
-            return connection.execute(
+            return engine.execute(
                 f"SELECT COUNT(*) FROM {parquet} WHERE {condition}",
                 parameters,
             ).fetchone()[0]
@@ -128,7 +123,7 @@ def assess_aneel_quality(source: Path = PROCESSED_FILE) -> dict:
             ), total,
         )
 
-        duplicate_ids = connection.execute(
+        duplicate_ids = engine.execute(
             f"""
             SELECT COALESCE(SUM(n - 1), 0)
             FROM (
@@ -153,7 +148,7 @@ def assess_aneel_quality(source: Path = PROCESSED_FILE) -> dict:
             for column in columns
         )
 
-        duplicate_rows = connection.execute(
+        duplicate_rows = engine.execute(
             f"""
             SELECT COALESCE(SUM(n - 1), 0)
             FROM (
@@ -313,7 +308,7 @@ def assess_aneel_quality(source: Path = PROCESSED_FILE) -> dict:
                 "coverage_pct": round(present / total * 100, 4),
             }
 
-        metadata = connection.execute(
+        metadata = engine.execute(
             f"""
             SELECT
                 MIN(data_atualizacao),
@@ -378,8 +373,6 @@ def assess_aneel_quality(source: Path = PROCESSED_FILE) -> dict:
             "checks": checks,
         }
 
-    finally:
-        connection.close()
 
 
 
