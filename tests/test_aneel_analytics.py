@@ -158,3 +158,43 @@ def test_get_summary_by_state_and_modality_returns_correct_metrics(tmp_path):
     }
     assert result[2]["uf"] == "SP"
     assert result[2]["modalidade"] == "Autoconsumo remoto"
+
+def test_get_summary_by_distributor_returns_correct_metrics(tmp_path):
+    from gridmind.analytics.aneel import get_summary_by_distributor
+
+    source = tmp_path / "distributors.parquet"
+    connection = duckdb.connect()
+    try:
+        connection.execute("""
+            COPY (
+                SELECT * FROM (VALUES
+                    ('D001', 'Distribuidora A', 1000.0),
+                    ('D001', 'Distribuidora A', 3000.0),
+                    ('D002', 'Distribuidora B', 2000.0)
+                ) AS t(
+                    distribuidora_codigo,
+                    distribuidora_nome,
+                    potencia_instalada_kw
+                )
+            ) TO ? (FORMAT PARQUET)
+        """, [str(source)])
+    finally:
+        connection.close()
+
+    result = get_summary_by_distributor(source)
+
+    assert len(result) == 2
+    assert result[0] == {
+        "distribuidora_codigo": "D001",
+        "distribuidora_nome": "Distribuidora A",
+        "total_empreendimentos": 2,
+        "potencia_total_mw": 4.0,
+        "potencia_media_kw": 2000.0,
+    }
+    assert result[1] == {
+        "distribuidora_codigo": "D002",
+        "distribuidora_nome": "Distribuidora B",
+        "total_empreendimentos": 1,
+        "potencia_total_mw": 2.0,
+        "potencia_media_kw": 2000.0,
+    }

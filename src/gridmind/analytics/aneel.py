@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 import duckdb
 
 PROCESSED_FILE = Path("data/processed/aneel_mmgd.parquet")
@@ -131,6 +131,44 @@ def get_summary_by_state_and_modality(
             {
                 "uf": row[0],
                 "modalidade": row[1],
+                "total_empreendimentos": row[2],
+                "potencia_total_mw": float(row[3] / 1000),
+                "potencia_media_kw": float(row[4]),
+            }
+            for row in result
+        ]
+    finally:
+        connection.close()
+
+def get_summary_by_distributor(
+    source: Path = PROCESSED_FILE,
+) -> list[dict]:
+    if not source.exists():
+        raise FileNotFoundError(source)
+
+    connection = duckdb.connect()
+    try:
+        result = connection.execute(
+            """
+            SELECT
+                COALESCE(distribuidora_codigo, 'NAO_INFORMADO')
+                    AS distribuidora_codigo,
+                COALESCE(distribuidora_nome, 'NAO_INFORMADO')
+                    AS distribuidora_nome,
+                COUNT(*) AS total_empreendimentos,
+                SUM(potencia_instalada_kw) AS potencia_total_kw,
+                AVG(potencia_instalada_kw) AS potencia_media_kw
+            FROM read_parquet(?)
+            GROUP BY 1, 2
+            ORDER BY potencia_total_kw DESC
+            """,
+            [str(source.resolve())],
+        ).fetchall()
+
+        return [
+            {
+                "distribuidora_codigo": row[0],
+                "distribuidora_nome": row[1],
                 "total_empreendimentos": row[2],
                 "potencia_total_mw": float(row[3] / 1000),
                 "potencia_media_kw": float(row[4]),
