@@ -4,6 +4,7 @@ import pytest
 from gridmind.analytics.aneel import (
     get_national_summary,
     get_summary_by_state,
+    get_market_concentration_by_distributor,
 )
 
 
@@ -445,3 +446,270 @@ def test_get_summary_by_distributor_and_modality(tmp_path):
         sum(item["participacao_percentual"] for item in result) - 100.0
     ) < 1e-9
 
+
+
+
+def test_get_market_concentration_by_distributor_returns_correct_metrics(
+    tmp_path,
+):
+    file_path = tmp_path / "concentration.parquet"
+    connection = duckdb.connect()
+
+    connection.execute(
+        f"""
+        COPY (
+            SELECT 'D1' AS distribuidora_codigo,
+                   'Distribuidora A' AS distribuidora_nome,
+                   400.0 AS potencia_instalada_kw
+            UNION ALL
+            SELECT 'D2', 'Distribuidora B', 300.0
+            UNION ALL
+            SELECT 'D3', 'Distribuidora C', 200.0
+            UNION ALL
+            SELECT 'D4', 'Distribuidora D', 50.0
+            UNION ALL
+            SELECT 'D5', 'Distribuidora E', 50.0
+        )
+        TO '{file_path.as_posix()}'
+        (FORMAT PARQUET)
+        """
+    )
+    connection.close()
+
+    result = get_market_concentration_by_distributor(file_path)
+
+    assert result["potencia_total_mw"] == pytest.approx(1.0)
+    assert result["total_distribuidoras"] == 5
+    assert result["cr4_percentual"] == pytest.approx(95.0)
+    assert result["cr10_percentual"] == pytest.approx(100.0)
+    assert result["hhi"] == pytest.approx(2950.0)
+
+    ranking = result["ranking"]
+
+    assert len(ranking) == 5
+    assert ranking[0]["distribuidora_codigo"] == "D1"
+    assert ranking[0]["participacao_percentual"] == pytest.approx(40.0)
+    assert ranking[1]["distribuidora_codigo"] == "D2"
+    assert ranking[1]["participacao_percentual"] == pytest.approx(30.0)
+
+
+
+def test_market_concentration_normalizes_distributor_identity(tmp_path):
+    file_path = tmp_path / "concentration_identity.parquet"
+    connection = duckdb.connect()
+
+    connection.execute(
+        f"""
+        COPY (
+            SELECT 'D1' AS distribuidora_codigo,
+                   'Distribuidora A' AS distribuidora_nome,
+                   100.0 AS potencia_instalada_kw
+            UNION ALL
+            SELECT 'D1', 'Distribuidora A S.A.', 200.0
+            UNION ALL
+            SELECT NULL, 'Distribuidora sem codigo', 50.0
+            UNION ALL
+            SELECT NULL, NULL, 25.0
+        )
+        TO '{file_path.as_posix()}'
+        (FORMAT PARQUET)
+        """
+    )
+    connection.close()
+
+    result = get_market_concentration_by_distributor(file_path)
+
+    assert result["potencia_total_mw"] == pytest.approx(0.375)
+    assert result["total_distribuidoras"] == 3
+
+    ranking = result["ranking"]
+
+    assert ranking[0]["distribuidora_codigo"] == "D1"
+    assert ranking[0]["potencia_total_mw"] == pytest.approx(0.3)
+    assert ranking[0]["participacao_percentual"] == pytest.approx(80.0)
+
+    assert ranking[1]["distribuidora_codigo"] == "NAO_INFORMADO"
+    assert ranking[1]["distribuidora_nome"] == "Distribuidora sem codigo"
+
+    assert ranking[2]["distribuidora_codigo"] == "NAO_INFORMADO"
+    assert ranking[2]["distribuidora_nome"] == "NAO_INFORMADO"
+
+    assert sum(
+        item["participacao_percentual"] for item in ranking
+    ) == pytest.approx(100.0)
+
+
+def test_market_concentration_handles_zero_total_power(tmp_path):
+    file_path = tmp_path / "concentration_zero.parquet"
+    connection = duckdb.connect()
+
+    connection.execute(
+        f"""
+        COPY (
+            SELECT 'D1' AS distribuidora_codigo,
+                   'Distribuidora A' AS distribuidora_nome,
+                   0.0 AS potencia_instalada_kw
+            UNION ALL
+            SELECT 'D2', 'Distribuidora B', 0.0
+        )
+        TO '{file_path.as_posix()}'
+        (FORMAT PARQUET)
+        """
+    )
+    connection.close()
+
+    result = get_market_concentration_by_distributor(file_path)
+
+    assert result["potencia_total_mw"] == 0.0
+    assert result["total_distribuidoras"] == 2
+    assert result["cr4_percentual"] == 0.0
+    assert result["cr10_percentual"] == 0.0
+    assert result["hhi"] == 0.0
+
+    assert all(
+        item["participacao_percentual"] == 0.0
+        for item in result["ranking"]
+    )
+from gridmind.analytics.aneel import get_power_outlier_analysis
+
+
+def test_power_outlier_analysis_identifies_log_iqr_outlier(tmp_path):
+    import duckdb
+    import pytest
+
+    source = tmp_path / "power_outliers.parquet"
+    connection = duckdb.connect()
+
+    try:
+        connection.execute(
+            """
+            COPY (
+                SELECT
+                    'Modalidade A' AS modalidade,
+                    'Microgeracao' AS porte,
+                    value::DOUBLE AS potencia_instalada_kw
+                FROM range(1, 41) AS values_table(value)
+
+                UNION ALL
+
+                SELECT
+                    'Modalidade A',
+                    'Microgeracao',
+                    10000.0
+
+                UNION ALL
+
+                SELECT
+                    'Modalidade B',
+                    'Minigeracao',
+                    value::DOUBLE
+                FROM range(1, 6) AS small_table(value)
+            )
+            TO ?
+            (FORMAT PARQUET)
+            """,
+            [str(source)],
+        )
+    finally:
+        connection.close()
+
+    result = get_power_outlier_analysis(
+        source,
+        min_group_size=30,
+        extreme_threshold_kw=4000,
+    )
+
+    assert result["total_registros"] == 46
+    assert result["registros_validos"] == 46
+    assert result["registros_invalidos"] == 0
+    assert result["total_potencias_extremas"] == 1
+
+    analyzed = next(
+        group for group in result["grupos"]
+        if group["modalidade"] == "Modalidade A"
+    )
+
+    assert analyzed["status"] == "ANALISADO"
+    assert analyzed["total_empreendimentos"] == 41
+    assert analyzed["total_outliers"] >= 1
+    assert analyzed["limite_superior_kw"] < 10000
+    assert analyzed["outliers_percentual"] is not None
+
+    small = next(
+        group for group in result["grupos"]
+        if group["modalidade"] == "Modalidade B"
+    )
+
+    assert small["status"] == "AMOSTRA_PEQUENA"
+    assert small["limite_superior_kw"] is None
+    assert small["total_outliers"] == 0
+    assert small["outliers_percentual"] is None
+
+
+def test_power_outlier_analysis_counts_invalid_power(tmp_path):
+    import duckdb
+
+    source = tmp_path / "power_invalid.parquet"
+    connection = duckdb.connect()
+
+    try:
+        connection.execute(
+            """
+            COPY (
+                SELECT
+                    'Modalidade A' AS modalidade,
+                    'Microgeracao' AS porte,
+                    10.0 AS potencia_instalada_kw
+
+                UNION ALL
+
+                SELECT 'Modalidade A', 'Microgeracao', 0.0
+                UNION ALL
+                SELECT 'Modalidade A', 'Microgeracao', -5.0
+                UNION ALL
+                SELECT 'Modalidade A', 'Microgeracao', NULL
+            )
+            TO ?
+            (FORMAT PARQUET)
+            """,
+            [str(source)],
+        )
+    finally:
+        connection.close()
+
+    result = get_power_outlier_analysis(source)
+
+    assert result["total_registros"] == 4
+    assert result["registros_validos"] == 1
+    assert result["registros_invalidos"] == 3
+
+
+def test_power_outlier_analysis_rejects_invalid_parameters(tmp_path):
+    import duckdb
+    import pytest
+
+    source = tmp_path / "power_parameters.parquet"
+    connection = duckdb.connect()
+
+    try:
+        connection.execute(
+            """
+            COPY (
+                SELECT
+                    'Modalidade A' AS modalidade,
+                    'Microgeracao' AS porte,
+                    10.0 AS potencia_instalada_kw
+            )
+            TO ?
+            (FORMAT PARQUET)
+            """,
+            [str(source)],
+        )
+    finally:
+        connection.close()
+
+    with pytest.raises(ValueError):
+        get_power_outlier_analysis(source, min_group_size=0)
+
+    with pytest.raises(ValueError):
+        get_power_outlier_analysis(source, extreme_threshold_kw=0)
