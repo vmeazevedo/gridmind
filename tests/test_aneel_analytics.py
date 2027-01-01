@@ -383,3 +383,65 @@ def test_get_summary_by_state_and_consumption_class(tmp_path):
     assert abs(
         sum(item["participacao_percentual"] for item in result) - 100.0
     ) < 1e-9
+
+
+def test_get_summary_by_distributor_and_modality(tmp_path):
+    from gridmind.analytics.aneel import (
+        get_summary_by_distributor_and_modality,
+    )
+
+    source = tmp_path / "distributor_modalities.parquet"
+    connection = duckdb.connect()
+
+    try:
+        connection.execute("""
+            COPY (
+                SELECT * FROM (VALUES
+                    ('100', 'Distribuidora A', 'Gera??o pr?pria', 1000.0),
+                    ('100', 'Distribuidora A', 'Gera??o pr?pria ', 3000.0),
+                    ('100', 'Distribuidora A', 'Autoconsumo remoto', 2000.0),
+                    ('200', 'Distribuidora B', 'Gera??o pr?pria', 1000.0),
+                    (NULL, NULL, NULL, 1000.0)
+                ) AS t(
+                    distribuidora_codigo,
+                    distribuidora_nome,
+                    modalidade,
+                    potencia_instalada_kw
+                )
+            ) TO ? (FORMAT PARQUET)
+        """, [str(source)])
+    finally:
+        connection.close()
+
+    result = get_summary_by_distributor_and_modality(source)
+
+    assert len(result) == 4
+
+    first = result[0]
+    assert first["distribuidora_codigo"] == "100"
+    assert first["distribuidora_nome"] == "Distribuidora A"
+    assert first["modalidade"] == "Gera??o pr?pria"
+    assert first["total_empreendimentos"] == 2
+    assert first["potencia_total_mw"] == 4.0
+    assert first["potencia_media_kw"] == 2000.0
+    assert abs(first["participacao_percentual"] - 50.0) < 1e-9
+
+    remaining = {
+        (
+            item["distribuidora_codigo"],
+            item["distribuidora_nome"],
+            item["modalidade"],
+        ): item["potencia_total_mw"]
+        for item in result[1:]
+    }
+
+    assert remaining == {
+        ("100", "Distribuidora A", "Autoconsumo remoto"): 2.0,
+        ("200", "Distribuidora B", "Gera??o pr?pria"): 1.0,
+        ("NAO_INFORMADO", "NAO_INFORMADO", "NAO_INFORMADO"): 1.0,
+    }
+
+    assert abs(
+        sum(item["participacao_percentual"] for item in result) - 100.0
+    ) < 1e-9
+
