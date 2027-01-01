@@ -1,4 +1,5 @@
 ﻿# GridMind
+<img width="1493" height="640" alt="logo" src="https://github.com/user-attachments/assets/3cc21a3d-3700-4664-8f5d-902177d74bc0" />
 
 **Open intelligence for the Brazilian energy sector.**
 
