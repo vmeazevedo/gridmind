@@ -4,7 +4,7 @@
 
 GridMind is a source-available project designed to collect, process, analyze, and explore publicly available data from the Brazilian electricity sector.
 
-The project combines data engineering, analytics, and artificial intelligence to make energy-sector information more accessible, structured, and useful.
+The project combines data engineering, analytical modeling, and artificial intelligence to make energy-sector information more accessible, structured, and useful.
 
 ## Project Vision
 
@@ -14,20 +14,27 @@ Build a self-hosted intelligence platform for the Brazilian electricity sector, 
 
 The first development milestone focuses on **Distributed Generation (MMGD)** in Brazil.
 
-Current capabilities:
+### Current Capabilities
 
 - ANEEL public dataset ingestion through its CKAN API.
-- Parquet dataset validation.
-- Data transformation using DuckDB.
-- Standardized analytical dataset generation.
-- Data quality checks, including duplicate detection and sensitive-column exclusion.
+- Source dataset validation and Parquet generation.
+- Data transformation and standardization using DuckDB.
+- Privacy-conscious processing, excluding personal identification data from the analytical dataset.
+- Analytical dataset generation in Parquet format.
+- National and state-level indicators.
+- Analysis by generation modality, energy source, consumption class, and electricity distributor.
+- Cross-dimensional analysis, including state × modality, state × consumption class, and distributor × modality.
+- Market concentration indicators, including CR4, CR10, and HHI.
+- Statistical power outlier detection using a stratified log-IQR methodology.
 
-Planned capabilities:
+### Planned Capabilities
 
-- Analytical models and indicators.
+- Dedicated data quality assessment and reporting.
+- Reusable analytical query layer.
 - Query and exploration APIs.
 - Integration with additional electricity-sector datasets.
-- AI-powered data exploration.
+- Interactive dashboards and geographic visualizations.
+- AI-powered data exploration and regulatory knowledge retrieval.
 
 ## Data Sources
 
@@ -39,14 +46,14 @@ The project prioritizes publicly available datasets from:
 
 ## Technology
 
-Current stack:
+### Current Stack
 
 - Python 3.11+
 - DuckDB
 - Parquet
 - pytest
 
-Planned technologies:
+### Planned Technologies
 
 - FastAPI
 - Docker
@@ -67,9 +74,11 @@ The technology stack may evolve as the project develops.
 
 ## Project Status
 
-**Early development — MMGD ingestion and transformation pipelines implemented.**
+**Early development — MMGD ingestion, transformation, and analytical capabilities implemented.**
 
-The project is under active development. APIs, analytical models, and AI capabilities have not yet been implemented.
+The initial analytics layer is operational, covering national indicators, regional and segment analysis, distributor market concentration, and statistical outlier detection.
+
+Dedicated data quality reporting, APIs, dashboards, additional data sources, and AI capabilities remain under development.
 
 ## License
 
