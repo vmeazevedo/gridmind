@@ -198,3 +198,41 @@ def test_get_summary_by_distributor_returns_correct_metrics(tmp_path):
         "potencia_total_mw": 2.0,
         "potencia_media_kw": 2000.0,
     }
+
+
+
+def test_get_summary_by_energy_source_returns_correct_metrics(tmp_path):
+    from gridmind.analytics.aneel import get_summary_by_energy_source
+
+    source = tmp_path / "energy_sources.parquet"
+    connection = duckdb.connect()
+    try:
+        connection.execute("""
+            COPY (
+                SELECT * FROM (VALUES
+                    ('Solar', 1000.0),
+                    ('Solar', 3000.0),
+                    ('Hydraulica', 2000.0),
+                    (NULL, 1000.0)
+                ) AS t(fonte_geracao, potencia_instalada_kw)
+            ) TO ? (FORMAT PARQUET)
+        """, [str(source)])
+    finally:
+        connection.close()
+
+    result = get_summary_by_energy_source(source)
+
+    assert len(result) == 3
+    assert result[0]["fonte_geracao"] == "Solar"
+    assert result[0]["total_empreendimentos"] == 2
+    assert result[0]["potencia_total_mw"] == 4.0
+    assert result[0]["potencia_media_kw"] == 2000.0
+    assert abs(result[0]["participacao_percentual"] - (4000 / 7000 * 100)) < 1e-9
+
+    assert result[1]["fonte_geracao"] == "Hydraulica"
+    assert abs(result[1]["participacao_percentual"] - (2000 / 7000 * 100)) < 1e-9
+
+    assert result[2]["fonte_geracao"] == "NAO_INFORMADO"
+    assert abs(result[2]["participacao_percentual"] - (1000 / 7000 * 100)) < 1e-9
+
+    assert abs(sum(item["participacao_percentual"] for item in result) - 100.0) < 1e-9

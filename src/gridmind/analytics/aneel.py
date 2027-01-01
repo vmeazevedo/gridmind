@@ -177,3 +177,49 @@ def get_summary_by_distributor(
         ]
     finally:
         connection.close()
+
+
+def get_summary_by_energy_source(
+    source: Path = PROCESSED_FILE,
+) -> list[dict]:
+    if not source.exists():
+        raise FileNotFoundError(source)
+
+    connection = duckdb.connect()
+    try:
+        result = connection.execute(
+            """
+            WITH source_summary AS (
+                SELECT
+                    COALESCE(fonte_geracao, 'NAO_INFORMADO') AS fonte_geracao,
+                    COUNT(*) AS total_empreendimentos,
+                    SUM(potencia_instalada_kw) AS potencia_total_kw,
+                    AVG(potencia_instalada_kw) AS potencia_media_kw
+                FROM read_parquet(?)
+                GROUP BY 1
+            )
+            SELECT
+                fonte_geracao,
+                total_empreendimentos,
+                potencia_total_kw,
+                potencia_media_kw,
+                100.0 * potencia_total_kw
+                    / SUM(potencia_total_kw) OVER () AS participacao_percentual
+            FROM source_summary
+            ORDER BY potencia_total_kw DESC
+            """,
+            [str(source.resolve())],
+        ).fetchall()
+
+        return [
+            {
+                "fonte_geracao": row[0],
+                "total_empreendimentos": row[1],
+                "potencia_total_mw": float(row[2] / 1000),
+                "potencia_media_kw": float(row[3]),
+                "participacao_percentual": float(row[4]),
+            }
+            for row in result
+        ]
+    finally:
+        connection.close()
