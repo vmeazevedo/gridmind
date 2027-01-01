@@ -1,11 +1,16 @@
 from pathlib import Path
 from gridmind.query import PROCESSED_FILE, QueryEngine
+from gridmind.analytics.filters import FILTER_COLUMNS, build_filter_clause
 
 
 
-def get_national_summary(source: Path = PROCESSED_FILE) -> dict:
+def get_national_summary(
+    source: Path = PROCESSED_FILE,
+    *,
+    filters: dict | None = None,
+) -> dict:
 
-    with QueryEngine(source) as engine:
+    with QueryEngine(source, filters=filters) as engine:
         result = engine.execute(
             """
             SELECT
@@ -21,8 +26,8 @@ def get_national_summary(source: Path = PROCESSED_FILE) -> dict:
         ).fetchone()
         return {
             "total_empreendimentos": result[0],
-            "potencia_total_mw": float(result[1] / 1000),
-            "potencia_media_kw": float(result[2]),
+            "potencia_total_mw": float((result[1] or 0) / 1000),
+            "potencia_media_kw": float(result[2] or 0),
             "municipios": result[3],
             "estados": result[4],
             "distribuidoras": result[5],
@@ -31,9 +36,11 @@ def get_national_summary(source: Path = PROCESSED_FILE) -> dict:
 
 def get_summary_by_state(
     source: Path = PROCESSED_FILE,
+    *,
+    filters: dict | None = None,
 ) -> list[dict]:
 
-    with QueryEngine(source) as engine:
+    with QueryEngine(source, filters=filters) as engine:
         result = engine.execute(
             """
             SELECT
@@ -61,9 +68,11 @@ def get_summary_by_state(
 
 def get_summary_by_modality(
     source: Path = PROCESSED_FILE,
+    *,
+    filters: dict | None = None,
 ) -> list[dict]:
 
-    with QueryEngine(source) as engine:
+    with QueryEngine(source, filters=filters) as engine:
         result = engine.execute(
             """
             SELECT
@@ -90,9 +99,11 @@ def get_summary_by_modality(
 
 def get_summary_by_state_and_modality(
     source: Path = PROCESSED_FILE,
+    *,
+    filters: dict | None = None,
 ) -> list[dict]:
 
-    with QueryEngine(source) as engine:
+    with QueryEngine(source, filters=filters) as engine:
         result = engine.execute(
             """
             SELECT
@@ -121,9 +132,11 @@ def get_summary_by_state_and_modality(
 
 def get_summary_by_distributor(
     source: Path = PROCESSED_FILE,
+    *,
+    filters: dict | None = None,
 ) -> list[dict]:
 
-    with QueryEngine(source) as engine:
+    with QueryEngine(source, filters=filters) as engine:
         result = engine.execute(
             """
             SELECT
@@ -155,9 +168,11 @@ def get_summary_by_distributor(
 
 def get_summary_by_energy_source(
     source: Path = PROCESSED_FILE,
+    *,
+    filters: dict | None = None,
 ) -> list[dict]:
 
-    with QueryEngine(source) as engine:
+    with QueryEngine(source, filters=filters) as engine:
         result = engine.execute(
             """
             WITH source_summary AS (
@@ -196,9 +211,11 @@ def get_summary_by_energy_source(
 
 def get_summary_by_consumption_class_and_modality(
     source: Path = PROCESSED_FILE,
+    *,
+    filters: dict | None = None,
 ) -> list[dict]:
 
-    with QueryEngine(source) as engine:
+    with QueryEngine(source, filters=filters) as engine:
         result = engine.execute(
             """
             WITH grouped_data AS (
@@ -247,9 +264,11 @@ def get_summary_by_consumption_class_and_modality(
 
 def get_summary_by_consumption_class(
     source: Path = PROCESSED_FILE,
+    *,
+    filters: dict | None = None,
 ) -> list[dict]:
 
-    with QueryEngine(source) as engine:
+    with QueryEngine(source, filters=filters) as engine:
         result = engine.execute(
             """
             WITH grouped_data AS (
@@ -292,9 +311,11 @@ def get_summary_by_consumption_class(
 
 def get_summary_by_state_and_consumption_class(
     source: Path = PROCESSED_FILE,
+    *,
+    filters: dict | None = None,
 ) -> list[dict]:
 
-    with QueryEngine(source) as engine:
+    with QueryEngine(source, filters=filters) as engine:
         result = engine.execute(
             """
             WITH grouped_data AS (
@@ -343,9 +364,11 @@ def get_summary_by_state_and_consumption_class(
 
 def get_summary_by_distributor_and_modality(
     source: Path = PROCESSED_FILE,
+    *,
+    filters: dict | None = None,
 ) -> list[dict]:
 
-    with QueryEngine(source) as engine:
+    with QueryEngine(source, filters=filters) as engine:
         result = engine.execute(
             """
             WITH grouped_data AS (
@@ -401,9 +424,11 @@ def get_summary_by_distributor_and_modality(
 
 def get_market_concentration_by_distributor(
     source: Path = PROCESSED_FILE,
+    *,
+    filters: dict | None = None,
 ) -> dict:
 
-    with QueryEngine(source) as engine:
+    with QueryEngine(source, filters=filters) as engine:
         rows = engine.execute(
             """
             WITH normalized_data AS (
@@ -498,15 +523,14 @@ def get_power_outlier_analysis(
     source: Path = PROCESSED_FILE,
     min_group_size: int = 30,
     extreme_threshold_kw: float = 4000.0,
+    *,
+    filters: dict | None = None,
 ) -> dict:
     """
     Identifica outliers estatísticos de potência e valores extremos.
 
     O IQR é calculado sobre o logaritmo natural da potência,
     segmentado por modalidade e porte.
-
-    A classificação é estatística e não representa diagnóstico
-    de irregularidade cadastral ou regulatória.
     """
 
     if min_group_size < 1:
@@ -515,12 +539,22 @@ def get_power_outlier_analysis(
     if extreme_threshold_kw <= 0:
         raise ValueError("extreme_threshold_kw deve ser positivo.")
 
-    with QueryEngine(source) as engine:
+    filter_clause, filter_parameters = build_filter_clause(
+        **(filters or {})
+    )
 
+    totals_filter = (
+        f" AND {filter_clause}" if filter_clause else ""
+    )
+    rows_filter = (
+        f" AND {filter_clause}" if filter_clause else ""
+    )
+
+    with QueryEngine(source) as engine:
         file = engine.source_parameter
 
-        totals = engine.execute(
-            """
+        totals = engine._connection.execute(
+            f"""
             SELECT
                 COUNT(*) AS total_registros,
                 COUNT(*) FILTER (
@@ -534,26 +568,53 @@ def get_power_outlier_analysis(
                     WHERE potencia_instalada_kw >= ?
                 ) AS potencias_extremas
             FROM read_parquet(?)
+            WHERE TRUE {totals_filter}
             """,
-            [extreme_threshold_kw, file],
+            [
+                extreme_threshold_kw,
+                file,
+                *filter_parameters,
+            ],
         ).fetchone()
 
-        rows = engine.execute(
-            """
-            WITH valid_data AS (
+        schema = engine._connection.execute(
+            "DESCRIBE SELECT * FROM read_parquet(?)",
+            [file],
+        ).fetchall()
+        columns = {row[0] for row in schema}
+
+        modality_expression = (
+            "CAST(src.modalidade AS VARCHAR)"
+            if "modalidade" in columns
+            else "'NAO_INFORMADO'"
+        )
+        porte_expression = (
+            "CAST(src.porte AS VARCHAR)"
+            if "porte" in columns
+            else "'NAO_INFORMADO'"
+        )
+
+        rows = engine._connection.execute(
+            f"""
+            WITH filtered_source AS (
+                SELECT *
+                FROM read_parquet(?)
+                WHERE potencia_instalada_kw > 0
+                {rows_filter}
+            ),
+            valid_data AS (
                 SELECT
                     COALESCE(
-                        NULLIF(TRIM(modalidade), ''),
+                        NULLIF(TRIM({modality_expression}), ''),
                         'NAO_INFORMADO'
                     ) AS modalidade,
                     COALESCE(
-                        NULLIF(TRIM(porte), ''),
+                        NULLIF(TRIM({porte_expression}), ''),
                         'NAO_INFORMADO'
                     ) AS porte,
-                    potencia_instalada_kw,
-                    LN(potencia_instalada_kw) AS log_power
-                FROM read_parquet(?)
-                WHERE potencia_instalada_kw > 0
+                    src.potencia_instalada_kw,
+                    LN(src.potencia_instalada_kw) AS log_power
+                FROM filtered_source AS src
             ),
             group_statistics AS (
                 SELECT
@@ -620,14 +681,18 @@ def get_power_outlier_analysis(
                 total_outliers DESC,
                 t.total_empreendimentos DESC
             """,
-            [file, min_group_size, extreme_threshold_kw],
+            [
+                file,
+                *filter_parameters,
+                min_group_size,
+                extreme_threshold_kw,
+            ],
         ).fetchall()
 
         groups = []
 
         for row in rows:
             modalidade, porte, total, q1, q3, limit, outliers, extremes = row
-
             eligible = total >= min_group_size
 
             groups.append(
@@ -661,3 +726,46 @@ def get_power_outlier_analysis(
             "metodo": "IQR_LOG_MODALIDADE_PORTE",
             "grupos": groups,
         }
+
+
+
+def get_filter_options(source: Path = PROCESSED_FILE) -> dict:
+    """Return available filter options from the dataset schema."""
+
+    from gridmind.analytics.filters import FILTER_COLUMNS
+
+    options = {
+        filter_name: []
+        for filter_name in FILTER_COLUMNS
+    }
+
+    with QueryEngine(source) as engine:
+        schema = engine.execute(
+            "DESCRIBE SELECT * FROM read_parquet(?)",
+            [engine.source_parameter],
+        ).fetchall()
+
+        available_columns = {row[0] for row in schema}
+
+        for filter_name, column in FILTER_COLUMNS.items():
+            if column not in available_columns:
+                options[filter_name] = []
+                continue
+
+            normalized = (
+                f"COALESCE(NULLIF(TRIM(CAST({column} AS VARCHAR)), ''), "
+                "'NAO_INFORMADO')"
+            )
+
+            rows = engine.execute(
+                f"""
+                SELECT DISTINCT {normalized} AS filter_value
+                FROM read_parquet(?)
+                ORDER BY filter_value
+                """,
+                [engine.source_parameter],
+            ).fetchall()
+
+            options[filter_name] = [row[0] for row in rows]
+
+    return options
