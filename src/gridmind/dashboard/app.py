@@ -100,6 +100,13 @@ def params(filters: dict[str, list[str]]) -> dict[str, list[str]]:
     return {key: value for key, value in filters.items() if value}
 
 
+def decimal_places(series: pd.Series) -> int:
+    # A missing first delta makes pandas promote this count to float.
+    if series.name == "variacao_empreendimentos":
+        return 0
+    return 2 if pd.api.types.is_float_dtype(series) else 0
+
+
 def chart_frame(data: Any, label: str | None = None, value: str | None = None,
                 title: str = "", height: int = 390, color: str = GREEN) -> None:
     df = as_frame(data)
@@ -124,10 +131,11 @@ def chart_frame(data: Any, label: str | None = None, value: str | None = None,
     view = df[[label, value]].copy().dropna()
     view[value] = pd.to_numeric(view[value], errors="coerce")
     view = view.dropna().sort_values(value, ascending=True).tail(25)
+    number_format = f",.{decimal_places(view[value])}f"
     fig = go.Figure(go.Bar(
         x=view[value], y=view[label].astype(str), orientation="h",
         marker={"color": view[value], "colorscale": [[0, "#344b39"], [1, color]], "line": {"width": 0}},
-        hovertemplate="<b>%{y}</b><br>%{x:,.2f}<extra></extra>",
+        hovertemplate="<b>%{y}</b><br>%{x:" + number_format + "}<extra></extra>",
     ))
     fig.update_layout(
         title={"text": title, "x": 0.02, "font": {"size": 14, "color": TEXT}},
@@ -135,23 +143,39 @@ def chart_frame(data: Any, label: str | None = None, value: str | None = None,
         plot_bgcolor="rgba(0,0,0,0)", height=height,
         margin={"l": 12, "r": 24, "t": 48, "b": 24},
         font={"family": "Manrope, sans-serif", "color": TEXT, "size": 11},
-        xaxis={"showgrid": True, "gridcolor": BORDER, "zeroline": False},
+        separators=",.",
+        xaxis={"showgrid": True, "gridcolor": BORDER, "zeroline": False, "tickformat": number_format},
         yaxis={"showgrid": False, "automargin": True},
     )
     ui.plotly(fig).classes("w-full")
 
 
-def table(data: Any, limit: int = 100) -> None:
+def table(data: Any, limit: int = 100, *, pagination: int | None = None) -> None:
     df = as_frame(data)
     if df.empty:
         ui.label("Nenhum registro encontrado.").classes("gm-muted")
         return
-    df = df.head(limit).copy()
-    df = df.where(pd.notna(df), None)
-    columns = [{"name": str(c), "label": str(c).replace("_", " ").title(),
-                "field": str(c), "sortable": True, "align": "left"} for c in df.columns]
-    rows = df.to_dict(orient="records")
-    ui.table(columns=columns, rows=rows, row_key=str(df.columns[0])).classes("w-full gm-table")
+    df = df.head(limit)
+    columns = []
+    for name, series in df.items():
+        label = str(name).replace("_", " ").title() if str(name).islower() else str(name)
+        column = {"name": str(name), "label": label,
+                  "field": str(name), "sortable": True, "align": "left"}
+        if pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series):
+            # Format only the rendered cell so sorting uses the original number.
+            digits = decimal_places(series)
+            if name in {"Consumidores", "Consumidores livres", "Consumidores cativos", "Saldo mensal", "Saldo anual"}:
+                # Preserve the fractional counts flagged by EPE quality checks.
+                digits = "Number.isInteger(value) ? 0 : 2"
+            column[":format"] = (
+                "value => value == null ? '—' : value.toLocaleString('pt-BR', "
+                f"{{minimumFractionDigits: {digits}, maximumFractionDigits: {digits}}})"
+            )
+        columns.append(column)
+    rows = df.astype(object).where(df.notna(), None).to_dict(orient="records")
+    for index, row in enumerate(rows):
+        row["_row_id"] = index
+    ui.table(columns=columns, rows=rows, row_key="_row_id", pagination=pagination).classes("w-full gm-table")
 
 
 def panel(title: str, subtitle: str | None = None):
@@ -204,7 +228,7 @@ def render_overview(data: dict[str, Any]) -> None:
         ("Estados", fmt(n.get("estados")), None),
         ("Distribuidoras", fmt(n.get("distribuidoras")), None),
         ("CR4", f'{fmt(c.get("cr4_percentual"), 2)}%', "Participação das quatro maiores"),
-        ("HHI", fmt(c.get("hhi")), "Índice de concentração"),
+        ("HHI", fmt(c.get("hhi"), 2), "Índice de concentração"),
     ])
     with ui.grid(columns=2).classes("w-full gap-4"):
         with panel("Potência instalada por estado", "Ranking nacional · MW"):
@@ -225,7 +249,7 @@ def render_market(data: dict[str, Any], cross: dict[str, Any]) -> None:
         ("Distribuidoras", fmt(c.get("total_distribuidoras")), None),
         ("CR4", f'{fmt(c.get("cr4_percentual"), 2)}%', None),
         ("CR10", f'{fmt(c.get("cr10_percentual"), 2)}%', None),
-        ("HHI", fmt(c.get("hhi")), None),
+        ("HHI", fmt(c.get("hhi"), 2), None),
     ])
     with ui.grid(columns=2).classes("w-full gap-4"):
         with panel("Market share · Estados"):
@@ -308,11 +332,12 @@ def render_geography(filters: dict[str, list[str]]) -> None:
         fig = go.Figure(go.Scattergeo(
             lat=geo["latitude"], lon=geo["longitude"], text=geo.get("uf"),
             mode="markers+text", textposition="top center",
-            marker={"size": 10, "color": geo.get("potencia_total_mw"), "colorscale": [[0, "#344b39"], [1, GREEN]], "showscale": True},
+            marker={"size": 10, "color": geo.get("potencia_total_mw"), "colorscale": [[0, "#344b39"], [1, GREEN]],
+                    "showscale": True, "colorbar": {"tickformat": ",.2f"}},
             hovertemplate="<b>%{text}</b><extra></extra>",
         ))
         fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                          height=560, geo={"scope": "south america", "showland": True, "landcolor": SURFACE_ALT,
+                          separators=",.", height=560, geo={"scope": "south america", "showland": True, "landcolor": SURFACE_ALT,
                           "showocean": True, "oceancolor": BG, "showcountries": True, "countrycolor": BORDER})
         with panel("Mapa de intensidade estadual", "Centroides aproximados; não representam a localização dos empreendimentos"):
             ui.plotly(fig).classes("w-full")
@@ -402,8 +427,10 @@ def render_sources() -> None:
                 figure = go.Figure()
                 for category, group in frame.sort_values("period").groupby("category"):
                     figure.add_scatter(x=group["period"], y=group["value"], name=category,
-                                       mode="lines+markers", connectgaps=False)
+                                       mode="lines+markers", connectgaps=False,
+                                       hovertemplate="%{x}<br>%{y:,.2f}<extra>%{fullData.name}</extra>")
                 figure.update_layout(template="plotly_dark", paper_bgcolor=BG, plot_bgcolor=BG,
+                                     separators=",.", yaxis_tickformat=",.2f",
                                      yaxis_title=source["unit"], height=380, colorway=PALETTE)
                 ui.plotly(figure).classes("w-full")
             if frame["provisional"].any():
@@ -412,7 +439,7 @@ def render_sources() -> None:
                 rows = frame[["period", "category", "value"]].copy()
                 rows["period"] = rows["period"] + frame["provisional"].map({True: "*", False: ""})
                 rows.columns = ["Referência", source["dimension"], source["unit"]]
-                ui.table.from_pandas(rows, pagination=12).classes("w-full gm-table")
+                table(rows, pagination=12)
 
 
 def build_dashboard() -> None:
