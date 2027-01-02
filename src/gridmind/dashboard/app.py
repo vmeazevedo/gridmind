@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -8,6 +9,10 @@ import streamlit as st
 
 from gridmind.dashboard.client import GridMindAPIClient, GridMindAPIError
 
+
+# ============================================================
+# CONFIGURATION
+# ============================================================
 
 st.set_page_config(
     page_title="GridMind | Energy Intelligence",
@@ -17,57 +22,247 @@ st.set_page_config(
 )
 
 API_URL = os.getenv("GRIDMIND_API_URL", "http://127.0.0.1:8000")
-GREEN = "#00ff41"
-TEXT = "#edf5ef"
 
+BG = "#090d0b"
+SURFACE = "#111915"
+SURFACE_ALT = "#17211b"
+BORDER = "#26352c"
+TEXT = "#edf4ef"
+MUTED = "#8d9c91"
+GREEN = "#a6e36f"
+GREEN_DARK = "#5f9f49"
+CYAN = "#66c7bd"
+AMBER = "#e5b567"
+RED = "#e47d78"
+PALETTE = [GREEN, CYAN, AMBER, "#9b91db", "#e28eae", "#79a9dc", "#b5c58a"]
+
+
+# ============================================================
+# VISUAL SYSTEM
+# ============================================================
 
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
 
+:root {
+    color-scheme: dark;
+    --gm-bg: #090d0b;
+    --gm-surface: #111915;
+    --gm-border: #26352c;
+    --gm-text: #edf4ef;
+    --gm-muted: #8d9c91;
+    --gm-green: #a6e36f;
+}
+
 .stApp {
-    background: radial-gradient(ellipse at 15% 0%, #102016 0%, #090c0a 38%);
-    color: #edf5ef;
+    background:
+        radial-gradient(ellipse at 75% -15%, rgba(76,112,71,.13), transparent 42%),
+        var(--gm-bg);
+    color: var(--gm-text);
+    font-family: 'Manrope', sans-serif;
 }
-.block-container {max-width: 1600px; padding-top: 2rem; padding-bottom: 4rem;}
-[data-testid="stSidebar"] {background: #0c110e; border-right: 1px solid #253329;}
-h1,h2,h3 {font-family: Manrope,sans-serif; letter-spacing: -0.04em;}
-.stApp h1 {
-    color: #f1f8f2 !important;
+
+.block-container {
+    max-width: 1680px;
+    padding: 2.2rem 3rem 4rem;
+}
+
+[data-testid="stSidebar"] {
+    background: #0d130f;
+    border-right: 1px solid var(--gm-border);
+}
+
+[data-testid="stSidebar"] > div:first-child {
+    padding-top: 1.5rem;
+}
+
+h1, h2, h3, h4, p, label {
+    font-family: 'Manrope', sans-serif;
+}
+
+h1 {
+    color: var(--gm-text) !important;
     font-weight: 800 !important;
-    line-height: 1.2 !important;
-    overflow: visible !important;
+    letter-spacing: -.055em !important;
+    line-height: 1.12 !important;
 }
+
+h2, h3, h4 {
+    color: var(--gm-text) !important;
+    letter-spacing: -.035em;
+}
+
 [data-testid="stMetric"] {
-    background: linear-gradient(145deg,#151d17,#101511);
-    border: 1px solid #29382d;
-    border-radius: 12px;
-    padding: 18px;
-    min-height: 115px;
+    background: linear-gradient(145deg, #151f19, #101712);
+    border: 1px solid var(--gm-border);
+    border-radius: 13px;
+    padding: 18px 20px;
+    min-height: 118px;
 }
-[data-testid="stMetricLabel"] p {color:#a2b0a5 !important;}
+
+[data-testid="stMetricLabel"] {
+    color: var(--gm-muted) !important;
+    font-size: .78rem !important;
+    font-weight: 600 !important;
+}
+
 [data-testid="stMetricValue"] {
-    color:#f1f8f2 !important;
-    font-family:'DM Mono',monospace;
+    color: var(--gm-text) !important;
+    font-family: 'DM Mono', monospace !important;
+    font-size: clamp(1.35rem, 2vw, 2rem) !important;
+    letter-spacing: -.05em;
 }
+
+[data-testid="stMetricDelta"] {
+    font-size: .72rem;
+}
+
+.stButton > button {
+    border-radius: 9px;
+    border: 1px solid var(--gm-border);
+    background: #17231a;
+    color: var(--gm-text);
+    font-weight: 700;
+    min-height: 42px;
+    transition: all .15s ease;
+}
+
+.stButton > button:hover {
+    border-color: var(--gm-green);
+    color: var(--gm-green);
+}
+
+.stButton > button[kind="primary"] {
+    background: var(--gm-green);
+    color: #11180f;
+    border-color: var(--gm-green);
+}
+
+.stTextInput input, .stMultiSelect [data-baseweb="select"] {
+    background: #111a14;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid var(--gm-border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+[data-testid="stPlotlyChart"] {
+    border: 1px solid rgba(67, 87, 72, .38);
+    border-radius: 12px;
+    background: rgba(17, 25, 21, .62);
+    padding: 8px;
+}
+
+[data-testid="stExpander"] {
+    border: 1px solid var(--gm-border);
+    border-radius: 10px;
+    background: rgba(17, 25, 21, .55);
+}
+
+hr {
+    border-color: var(--gm-border);
+    margin: 1.5rem 0;
+}
+
+.gm-brand {
+    font-family: 'DM Mono', monospace;
+    color: var(--gm-green);
+    font-size: .78rem;
+    letter-spacing: .2em;
+    font-weight: 500;
+}
+
 .gm-eyebrow {
-    color:#00ff41; font-family:'DM Mono',monospace;
-    font-size:.72rem; letter-spacing:.16em; margin-bottom:.4rem;
+    color: var(--gm-green);
+    font-family: 'DM Mono', monospace;
+    font-size: .69rem;
+    letter-spacing: .19em;
+    margin-bottom: .75rem;
 }
-.gm-subtitle {color:#a1afa5; font-size:.95rem; margin-top:-.5rem;}
+
+.gm-subtitle {
+    color: var(--gm-muted);
+    font-size: .94rem;
+    margin-top: -.4rem;
+    line-height: 1.65;
+}
+
+.gm-section {
+    color: var(--gm-text);
+    font-size: 1.05rem;
+    font-weight: 750;
+    letter-spacing: -.035em;
+    margin: .4rem 0 .2rem;
+}
+
+.gm-section-sub {
+    color: var(--gm-muted);
+    font-size: .78rem;
+    margin-bottom: .8rem;
+}
+
+.gm-tag {
+    display: inline-block;
+    color: var(--gm-green);
+    background: rgba(166,227,111,.09);
+    border: 1px solid rgba(166,227,111,.2);
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: .65rem;
+    letter-spacing: .08em;
+}
+
 .gm-footer {
-    color:#66746a; font-family:'DM Mono',monospace;
-    font-size:.72rem; border-top:1px solid #253329;
-    padding-top:1.2rem; margin-top:3rem;
+    border-top: 1px solid var(--gm-border);
+    margin-top: 3rem;
+    padding-top: 1.2rem;
+    color: #68776d;
+    font-family: 'DM Mono', monospace;
+    font-size: .67rem;
+    letter-spacing: .08em;
 }
-hr {border-color:#253329;}
+
+.gm-sidebar-caption {
+    color: #78877d;
+    font-family: 'DM Mono', monospace;
+    font-size: .64rem;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+}
+
+[data-testid="stRadio"] label {
+    font-weight: 600;
+}
+
+.stCaption {
+    color: var(--gm-muted);
+}
+
+@media (max-width: 900px) {
+    .block-container {padding: 1.2rem 1rem 3rem;}
+}
 </style>
 """, unsafe_allow_html=True)
 
 
+# ============================================================
+# DATA ACCESS
+# ============================================================
+
 @st.cache_data(ttl=300, show_spinner=False)
-def load_data(base_url, filters):
+def cached_filter_options(base_url):
+    return GridMindAPIClient(base_url).filter_options()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_common_data(base_url, filters):
     api = GridMindAPIClient(base_url)
+    params = api.filter_params(filters)
+
     return {
         "national": api.national_summary(filters),
         "states": api.states(filters),
@@ -78,13 +273,71 @@ def load_data(base_url, filters):
     }
 
 
-def fmt_int(value):
-    return f"{int(value):,}".replace(",", ".")
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_consumption_data(base_url, filters):
+    api = GridMindAPIClient(base_url)
+    params = api.filter_params(filters)
+
+    return {
+        "classes": api.get("/api/v1/analytics/consumption-classes", params),
+        "states_classes": api.get(
+            "/api/v1/analytics/states/consumption-classes", params
+        ),
+        "classes_modalities": api.get(
+            "/api/v1/analytics/consumption-classes/modalities", params
+        ),
+    }
 
 
-def fmt_num(value, digits=2):
-    result = f"{float(value):,.{digits}f}"
-    return result.replace(",", "X").replace(".", ",").replace("X", ".")
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_cross_data(base_url, filters):
+    api = GridMindAPIClient(base_url)
+    params = api.filter_params(filters)
+
+    return {
+        "states_modalities": api.get(
+            "/api/v1/analytics/states/modalities", params
+        ),
+        "distributors_modalities": api.get(
+            "/api/v1/analytics/distributors/modalities", params
+        ),
+    }
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_outliers(base_url, filters, min_group_size, threshold):
+    api = GridMindAPIClient(base_url)
+    params = api.filter_params(filters)
+    params.update({
+        "min_group_size": min_group_size,
+        "extreme_threshold_kw": threshold,
+    })
+    return api.get("/api/v1/analytics/power-outliers", params)
+
+
+# ============================================================
+# FORMATTERS AND DATA HELPERS
+# ============================================================
+
+def number(value, digits=0):
+    if value is None:
+        return "—"
+    try:
+        value = float(value)
+        if pd.isna(value):
+            return "—"
+        raw = f"{value:,.{digits}f}"
+        return raw.replace(",", "X").replace(".", ",").replace("X", ".")
+    except (TypeError, ValueError):
+        return "—"
+
+
+def integer(value):
+    return number(value, 0)
+
+
+def percent(value, digits=1):
+    return f"{number(value, digits)}%"
 
 
 def frame(data):
@@ -95,61 +348,193 @@ def frame(data):
     return pd.DataFrame(data)
 
 
-def bar_chart(data, label, value, title, height=None, limit=None):
+def clean_numeric(df, columns):
+    for column in columns:
+        if column in df.columns:
+            df[column] = pd.to_numeric(df[column], errors="coerce")
+    return df
+
+
+def title_block(section, title, subtitle):
+    st.markdown(
+        f'<div class="gm-eyebrow">{section}</div>',
+        unsafe_allow_html=True,
+    )
+    st.title(title)
+    st.markdown(
+        f'<div class="gm-subtitle">{subtitle}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def section(title, subtitle=None):
+    st.markdown(
+        f'<div class="gm-section">{title}</div>',
+        unsafe_allow_html=True,
+    )
+    if subtitle:
+        st.markdown(
+            f'<div class="gm-section-sub">{subtitle}</div>',
+            unsafe_allow_html=True,
+        )
+
+
+def metric_row(items, columns=None):
+    cols = st.columns(columns or len(items))
+    for col, (label, value, help_text) in zip(cols, items):
+        col.metric(label, value, help=help_text)
+
+
+def empty_state(message="Nenhum registro encontrado para os filtros selecionados."):
+    st.info(message)
+
+
+def table(data, height=420, rename=None, column_config=None):
     df = frame(data)
     if df.empty:
-        st.info("Sem dados disponíveis.")
+        empty_state()
         return
 
-    df[value] = pd.to_numeric(df[value], errors="coerce")
-    df = df.dropna(subset=[label, value])
+    if rename:
+        df = df.rename(columns=rename)
+
+    st.dataframe(
+        df,
+        width="stretch",
+        hide_index=True,
+        height=height,
+        column_config=column_config,
+    )
+
+
+def standard_rename(df):
+    names = {
+        "uf": "Estado",
+        "modalidade": "Modalidade",
+        "fonte_geracao": "Fonte de geração",
+        "classe_consumo": "Classe de consumo",
+        "distribuidora_nome": "Distribuidora",
+        "distribuidora_codigo": "Código",
+        "total_empreendimentos": "Empreendimentos",
+        "potencia_total_mw": "Potência (MW)",
+        "potencia_media_kw": "Média (kW)",
+        "participacao_percentual": "Participação (%)",
+        "posicao": "Posição",
+        "porte": "Porte",
+        "total_outliers": "Outliers",
+        "outliers_percentual": "Outliers (%)",
+        "total_potencias_extremas": "Potências extremas",
+        "limite_superior_kw": "Limite superior (kW)",
+        "q1_kw": "Q1 (kW)",
+        "q3_kw": "Q3 (kW)",
+        "status": "Status",
+        "rule_id": "Regra",
+        "severity": "Severidade",
+        "description": "Descrição",
+        "observed": "Observado",
+        "total": "Total",
+        "passed": "Aprovado",
+    }
+    return df.rename(columns=names)
+
+
+# ============================================================
+# PLOTLY THEME
+# ============================================================
+
+def base_figure(fig, height=390, show_legend=False):
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font={
+            "family": "Manrope, sans-serif",
+            "color": TEXT,
+            "size": 11,
+        },
+        height=height,
+        margin={"l": 18, "r": 24, "t": 32, "b": 24},
+        showlegend=show_legend,
+        legend={
+            "orientation": "h",
+            "y": -0.2,
+            "font": {"color": MUTED, "size": 10},
+        },
+        hoverlabel={
+            "bgcolor": SURFACE_ALT,
+            "bordercolor": GREEN,
+            "font": {"color": TEXT},
+        },
+    )
+    return fig
+
+
+def bar_chart(data, label, value, height=420, limit=20, color=GREEN,
+              horizontal=True, title=None):
+    df = frame(data)
+    if df.empty or label not in df or value not in df:
+        empty_state()
+        return
+
+    df = clean_numeric(df, [value]).dropna(subset=[label, value])
     df = df.sort_values(value, ascending=False)
 
     if limit:
         df = df.head(limit)
 
-    df = df.iloc[::-1]
+    if df.empty:
+        empty_state()
+        return
+
     labels = df[label].astype(str).tolist()
     values = df[value].astype(float).tolist()
-    texts = [f"{fmt_num(v)} MW" for v in values]
 
-    fig = go.Figure(go.Bar(
-        x=values,
-        y=labels,
-        orientation="h",
-        marker_color=GREEN,
-        text=texts,
-        textposition="outside",
-        textfont={"size": 11, "color": TEXT},
-        cliponaxis=False,
-        customdata=texts,
-        hovertemplate="<b>%{y}</b><br>%{customdata}<extra></extra>",
-    ))
+    fig = go.Figure()
 
-    fig.update_layout(
-        template="plotly_dark",
-        title={"text": title, "font": {"size": 17, "color": TEXT}},
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        height=height or max(350, len(df) * 38 + 100),
-        margin={"l": 12, "r": 115, "t": 65, "b": 35},
-        font={"family": "Manrope,sans-serif", "color": TEXT},
-        showlegend=False,
-        bargap=0.36,
-        xaxis={
-            "showgrid": True,
-            "gridcolor": "#26332a",
-            "showticklabels": False,
-            "title": "Potência instalada (MW)",
-        },
-        yaxis={
-            "showgrid": False,
-            "automargin": True,
-            "tickfont": {"size": 11, "color": "#d8e3da"},
-        },
-        hoverlabel={"bgcolor": "#17231a", "bordercolor": GREEN},
-    )
+    if horizontal:
+        fig.add_trace(go.Bar(
+            x=values[::-1],
+            y=labels[::-1],
+            orientation="h",
+            marker={
+                "color": values[::-1],
+                "colorscale": [[0, "#344b39"], [1, color]],
+                "line": {"width": 0},
+            },
+            text=[f"{number(v, 2)}" for v in values[::-1]],
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="<b>%{y}</b><br>%{x:,.2f}<extra></extra>",
+        ))
+        fig.update_xaxes(
+            showgrid=True,
+            gridcolor="#26352c",
+            zeroline=False,
+            showticklabels=False,
+            title=None,
+        )
+        fig.update_yaxes(
+            showgrid=False,
+            automargin=True,
+            tickfont={"color": "#dce7df", "size": 11},
+        )
+        margin = {"l": 12, "r": 85, "t": 35, "b": 20}
+    else:
+        fig.add_trace(go.Bar(
+            x=labels,
+            y=values,
+            marker_color=color,
+            text=[number(v, 1) for v in values],
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="<b>%{x}</b><br>%{y:,.2f}<extra></extra>",
+        ))
+        fig.update_xaxes(showgrid=False, tickangle=-35)
+        fig.update_yaxes(showgrid=True, gridcolor="#26352c")
+        margin = {"l": 12, "r": 20, "t": 35, "b": 75}
 
+    base_figure(fig, height)
+    fig.update_layout(margin=margin, title=title)
     st.plotly_chart(
         fig,
         width="stretch",
@@ -157,142 +542,528 @@ def bar_chart(data, label, value, title, height=None, limit=None):
     )
 
 
-def show_table(data, height=440):
+def donut_chart(data, label, value, height=390, hole=.68):
     df = frame(data)
-    if df.empty:
-        st.info("Sem registros.")
+    if df.empty or label not in df or value not in df:
+        empty_state()
         return
 
-    config = {
-        "uf": st.column_config.TextColumn("Estado"),
-        "modalidade": st.column_config.TextColumn("Modalidade"),
-        "fonte_geracao": st.column_config.TextColumn("Fonte de geração"),
-        "distribuidora_nome": st.column_config.TextColumn("Distribuidora"),
-        "distribuidora_codigo": st.column_config.TextColumn("Código"),
-        "total_empreendimentos": st.column_config.NumberColumn(
-            "Empreendimentos", format="%d"
-        ),
-        "potencia_total_mw": st.column_config.NumberColumn(
-            "Potência (MW)", format="%.2f"
-        ),
-        "potencia_media_kw": st.column_config.NumberColumn(
-            "Média (kW)", format="%.2f"
-        ),
-        "participacao_percentual": st.column_config.NumberColumn(
-            "Participação (%)", format="%.2f"
-        ),
-    }
-    st.dataframe(
-        df,
-        column_config=config,
-        hide_index=True,
+    df = clean_numeric(df, [value]).dropna(subset=[label, value])
+    df = df[df[value] > 0].sort_values(value, ascending=False)
+
+    if df.empty:
+        empty_state()
+        return
+
+    fig = go.Figure(go.Pie(
+        labels=df[label].astype(str),
+        values=df[value].astype(float),
+        hole=hole,
+        sort=False,
+        marker={
+            "colors": PALETTE,
+            "line": {"color": BG, "width": 3},
+        },
+        textinfo="percent",
+        textposition="inside",
+        hovertemplate="<b>%{label}</b><br>%{value:,.2f}<br>%{percent}<extra></extra>",
+    ))
+
+    base_figure(fig, height, True)
+    fig.update_layout(
+        margin={"l": 8, "r": 8, "t": 20, "b": 45},
+        uniformtext_minsize=10,
+        uniformtext_mode="hide",
+    )
+    st.plotly_chart(
+        fig,
         width="stretch",
-        height=height,
+        config={"displayModeBar": False, "responsive": True},
     )
 
 
+def heatmap(data, row, column, value, height=560):
+    df = frame(data)
+    required = {row, column, value}
+    if df.empty or not required.issubset(df.columns):
+        empty_state()
+        return
+
+    df = clean_numeric(df, [value]).dropna(subset=[row, column, value])
+    if df.empty:
+        empty_state()
+        return
+
+    pivot = df.pivot_table(
+        index=row,
+        columns=column,
+        values=value,
+        aggfunc="sum",
+        fill_value=0,
+    )
+
+    pivot = pivot.loc[pivot.sum(axis=1).sort_values(ascending=True).index]
+    pivot = pivot[pivot.sum(axis=0).sort_values(ascending=False).index]
+
+    fig = go.Figure(go.Heatmap(
+        z=pivot.values,
+        x=pivot.columns.astype(str),
+        y=pivot.index.astype(str),
+        colorscale=[
+            [0, "#17221a"],
+            [.35, "#426442"],
+            [.7, "#80ad5b"],
+            [1, "#d0ee91"],
+        ],
+        colorbar={"title": {"text": "MW", "font": {"color": MUTED}}},
+        hovertemplate=(
+            "<b>%{y}</b><br>%{x}<br>%{z:,.2f} MW<extra></extra>"
+        ),
+    ))
+
+    base_figure(fig, height)
+    fig.update_layout(
+        margin={"l": 45, "r": 25, "t": 20, "b": 65},
+        xaxis={"tickangle": -25},
+        yaxis={"automargin": True},
+    )
+    st.plotly_chart(
+        fig,
+        width="stretch",
+        config={"displayModeBar": False, "responsive": True},
+    )
+
+
+# ============================================================
+# PAGE: EXECUTIVE OVERVIEW
+# ============================================================
+
 def page_overview(data):
-    st.markdown('<div class="gm-eyebrow">ENERGY INTELLIGENCE / 01</div>', unsafe_allow_html=True)
-    st.title("Panorama da Gera\u00e7\u00e3o Distribu\u00edda no Brasil")
-    st.markdown('<div class="gm-subtitle">Panorama da micro e minigeração distribuída no Brasil.</div>', unsafe_allow_html=True)
+    title_block(
+        "GRIDMIND / 01 — INTELIGÊNCIA ENERGÉTICA",
+        "Geração distribuída no Brasil",
+        "Visão executiva do mercado de micro e minigeração distribuída. "
+        "Explore escala, distribuição regional e estrutura competitiva.",
+    )
 
     n = data["national"]
-    st.markdown("#### Indicadores nacionais")
-
-    a, b, c = st.columns(3)
-    a.metric("Empreendimentos", fmt_int(n["total_empreendimentos"]))
-    b.metric("Potência instalada", f'{fmt_num(n["potencia_total_mw"])} MW')
-    c.metric("Potência média", f'{fmt_num(n["potencia_media_kw"])} kW')
-
-    a, b, c = st.columns(3)
-    a.metric("Municípios", fmt_int(n["municipios"]))
-    b.metric("Estados", fmt_int(n["estados"]))
-    c.metric("Distribuidoras", fmt_int(n["distribuidoras"]))
-
-    st.divider()
-
-    left, right = st.columns([1.2, 1])
-    with left:
-        bar_chart(data["states"], "uf", "potencia_total_mw",
-                  "Potência instalada por estado", height=720, limit=27)
-    with right:
-        bar_chart(data["modalities"], "modalidade", "potencia_total_mw",
-                  "Potência por modalidade", height=480)
-
-        m = data["concentration"]
-        st.markdown("#### Concentração de mercado")
-        x, y, z = st.columns(3)
-        x.metric("CR4", f'{fmt_num(m["cr4_percentual"])}%')
-        y.metric("CR10", f'{fmt_num(m["cr10_percentual"])}%')
-        z.metric("HHI", fmt_num(m["hhi"], 0))
-
-    st.divider()
-    st.markdown("#### Dados por estado")
-    states = frame(data["states"]).sort_values("potencia_total_mw", ascending=False)
-    show_table(states)
-
-
-def page_market(data):
-    st.markdown('<div class="gm-eyebrow">MARKET INTELLIGENCE / 02</div>', unsafe_allow_html=True)
-    st.title("Mercado e distribuidoras")
-    st.markdown('<div class="gm-subtitle">Estrutura competitiva e concentração do mercado.</div>', unsafe_allow_html=True)
-
     m = data["concentration"]
-    a, b, c = st.columns(3)
-    a.metric("CR4", f'{fmt_num(m["cr4_percentual"])}%')
-    b.metric("CR10", f'{fmt_num(m["cr10_percentual"])}%')
-    c.metric("HHI", fmt_num(m["hhi"], 0))
 
-    st.caption("CR4 e CR10 representam a participação conjunta das maiores distribuidoras. HHI mede a concentração do mercado.")
+    st.markdown("")
+    metric_row([
+        ("Empreendimentos", integer(n.get("total_empreendimentos")), None),
+        ("Potência instalada", f'{number(n.get("potencia_total_mw"), 2)} MW', None),
+        ("Potência média", f'{number(n.get("potencia_media_kw"), 2)} kW', None),
+        ("Municípios", integer(n.get("municipios")), None),
+    ])
+
+    st.markdown("")
+    metric_row([
+        ("Estados", integer(n.get("estados")), None),
+        ("Distribuidoras", integer(n.get("distribuidoras")), None),
+        ("CR4", percent(m.get("cr4_percentual"), 2), "Participação das quatro maiores distribuidoras."),
+        ("HHI", number(m.get("hhi"), 0), "Índice Herfindahl-Hirschman."),
+    ])
+
     st.divider()
 
+    left, right = st.columns([1.25, .85], gap="large")
+
+    with left:
+        section("Potência instalada por estado", "Ranking nacional — MW")
+        bar_chart(
+            data["states"],
+            "uf",
+            "potencia_total_mw",
+            height=660,
+            limit=27,
+        )
+
+    with right:
+        section("Composição por modalidade", "Participação na potência instalada")
+        donut_chart(
+            data["modalities"],
+            "modalidade",
+            "potencia_total_mw",
+            height=340,
+        )
+
+        section("Fontes de geração", "Distribuição da capacidade instalada")
+        donut_chart(
+            data["sources"],
+            "fonte_geracao",
+            "potencia_total_mw",
+            height=330,
+        )
+
+    st.divider()
+    section("Panorama estadual", "Indicadores agregados por unidade federativa")
+    states = frame(data["states"])
+    if not states.empty:
+        states = states.sort_values("potencia_total_mw", ascending=False)
+    table(states, 540, standard_rename(states).columns if False else None)
+
+
+# ============================================================
+# PAGE: MARKET INTELLIGENCE
+# ============================================================
+
+def page_market(data, cross):
+    title_block(
+        "GRIDMIND / 02 — MARKET INTELLIGENCE",
+        "Estrutura do mercado",
+        "Concentração, participação e posicionamento das distribuidoras "
+        "no mercado brasileiro de geração distribuída.",
+    )
+
+    concentration = data["concentration"]
     distributors = frame(data["distributors"])
-    bar_chart(distributors, "distribuidora_nome", "potencia_total_mw",
-              "Ranking de distribuidoras por potência instalada",
-              height=1050, limit=30)
+    ranking = frame(concentration.get("ranking", []))
 
-    st.markdown("#### Base completa de distribuidoras")
-    if not distributors.empty:
-        show_table(distributors.sort_values("potencia_total_mw", ascending=False), 600)
+    metric_row([
+        ("Distribuidoras", integer(concentration.get("total_distribuidoras")), None),
+        ("CR4", percent(concentration.get("cr4_percentual"), 2), None),
+        ("CR10", percent(concentration.get("cr10_percentual"), 2), None),
+        ("HHI", number(concentration.get("hhi"), 0), None),
+    ])
 
-    ranking = frame(m.get("ranking", []))
-    if not ranking.empty:
-        st.markdown("#### Participação das maiores distribuidoras")
-        show_table(ranking)
+    st.divider()
+
+    left, right = st.columns([1.25, .75], gap="large")
+
+    with left:
+        section("Ranking de distribuidoras", "Top 25 por potência instalada (MW)")
+        bar_chart(
+            distributors,
+            "distribuidora_nome",
+            "potencia_total_mw",
+            height=760,
+            limit=25,
+        )
+
+    with right:
+        section("Participação das maiores", "Concentração da potência instalada")
+        if not ranking.empty:
+            top = ranking.head(8).copy()
+            total_share = float(top["participacao_percentual"].sum())
+            others = max(0, 100 - total_share)
+            if others > 0:
+                top.loc[len(top)] = {
+                    "distribuidora_nome": "Demais distribuidoras",
+                    "participacao_percentual": others,
+                }
+            donut_chart(
+                top,
+                "distribuidora_nome",
+                "participacao_percentual",
+                height=430,
+            )
+
+        section("Leitura de concentração")
+        st.markdown(
+            f"""
+            - **CR4:** {percent(concentration.get("cr4_percentual"), 2)}
+            - **CR10:** {percent(concentration.get("cr10_percentual"), 2)}
+            - **HHI:** {number(concentration.get("hhi"), 0)}
+            """
+        )
+        st.caption(
+            "CR4 e CR10 medem a participação conjunta das maiores "
+            "distribuidoras. HHI é calculado pela soma dos quadrados "
+            "das participações percentuais."
+        )
+
+    st.divider()
+    section("Distribuidoras × modalidades", "Estrutura do portfólio por distribuidora")
+    cross_df = frame(cross.get("distributors_modalities", []))
+    if not cross_df.empty:
+        top_codes = (
+            distributors.head(15)["distribuidora_codigo"].astype(str).tolist()
+            if not distributors.empty else []
+        )
+        if top_codes:
+            cross_df = cross_df[
+                cross_df["distribuidora_codigo"].astype(str).isin(top_codes)
+            ]
+        heatmap(
+            cross_df,
+            "distribuidora_nome",
+            "modalidade",
+            "potencia_total_mw",
+            height=650,
+        )
+
+    with st.expander("Tabela completa de distribuidoras"):
+        if not distributors.empty:
+            table(
+                distributors.sort_values("potencia_total_mw", ascending=False),
+                620,
+            )
+
+    with st.expander("Ranking de participação de mercado"):
+        table(ranking, 560)
 
 
-def page_generation(data):
-    st.markdown('<div class="gm-eyebrow">GENERATION INTELLIGENCE / 03</div>', unsafe_allow_html=True)
-    st.title("Perfil da geração")
-    st.markdown('<div class="gm-subtitle">Composição tecnológica da geração distribuída.</div>', unsafe_allow_html=True)
+# ============================================================
+# PAGE: GENERATION PROFILE
+# ============================================================
+
+def page_generation(data, cross):
+    title_block(
+        "GRIDMIND / 03 — GENERATION INTELLIGENCE",
+        "Perfil da geração",
+        "Composição tecnológica, modalidades de compensação e "
+        "distribuição regional da potência instalada.",
+    )
 
     modalities = frame(data["modalities"])
     sources = frame(data["sources"])
+    states_modalities = frame(cross.get("states_modalities", []))
 
-    bar_chart(modalities, "modalidade", "potencia_total_mw",
-              "Potência instalada por modalidade", height=500)
-
-    st.markdown("#### Detalhamento por modalidade")
-    show_table(modalities.sort_values("potencia_total_mw", ascending=False))
+    total_power = data["national"].get("potencia_total_mw", 0)
+    metric_row([
+        ("Potência instalada", f"{number(total_power, 2)} MW", None),
+        ("Modalidades", integer(len(modalities)), None),
+        ("Fontes de geração", integer(len(sources)), None),
+        ("Estados", integer(data["national"].get("estados")), None),
+    ])
 
     st.divider()
-    bar_chart(sources, "fonte_geracao", "potencia_total_mw",
-              "Potência instalada por fonte de geração", height=900)
 
-    st.markdown("#### Detalhamento por fonte")
-    show_table(sources.sort_values("potencia_total_mw", ascending=False))
+    left, right = st.columns(2, gap="large")
+    with left:
+        section("Modalidades", "Participação na potência instalada")
+        donut_chart(modalities, "modalidade", "potencia_total_mw", 390)
+    with right:
+        section("Fontes de geração", "Composição tecnológica")
+        donut_chart(sources, "fonte_geracao", "potencia_total_mw", 390)
 
+    st.divider()
+    section("Distribuição estadual por modalidade", "Potência instalada (MW)")
+    heatmap(
+        states_modalities,
+        "uf",
+        "modalidade",
+        "potencia_total_mw",
+        height=760,
+    )
+
+    left, right = st.columns(2, gap="large")
+    with left:
+        section("Ranking por modalidade")
+        bar_chart(
+            modalities,
+            "modalidade",
+            "potencia_total_mw",
+            height=390,
+            limit=15,
+        )
+    with right:
+        section("Ranking por fonte")
+        bar_chart(
+            sources,
+            "fonte_geracao",
+            "potencia_total_mw",
+            height=390,
+            limit=15,
+        )
+
+    with st.expander("Detalhamento por modalidade"):
+        table(modalities, 440)
+    with st.expander("Detalhamento por fonte"):
+        table(sources, 440)
+
+
+# ============================================================
+# PAGE: CONSUMPTION
+# ============================================================
+
+def page_consumption(data):
+    title_block(
+        "GRIDMIND / 04 — CONSUMPTION INTELLIGENCE",
+        "Perfil de consumo",
+        "Distribuição da geração distribuída entre classes de consumo "
+        "e suas diferenças regionais.",
+    )
+
+    classes = frame(data["classes"])
+    states_classes = frame(data["states_classes"])
+    classes_modalities = frame(data["classes_modalities"])
+
+    if classes.empty:
+        empty_state()
+        return
+
+    total = classes["total_empreendimentos"].sum()
+    power = classes["potencia_total_mw"].sum()
+
+    metric_row([
+        ("Classes identificadas", integer(len(classes)), None),
+        ("Empreendimentos", integer(total), None),
+        ("Potência instalada", f"{number(power, 2)} MW", None),
+        ("Maior classe", str(classes.iloc[0]["classe_consumo"]), None),
+    ])
+
+    st.divider()
+
+    left, right = st.columns([1.1, .9], gap="large")
+    with left:
+        section("Potência por classe de consumo", "MW")
+        bar_chart(
+            classes,
+            "classe_consumo",
+            "potencia_total_mw",
+            height=480,
+            limit=20,
+        )
+    with right:
+        section("Participação por classe", "Participação na potência instalada")
+        donut_chart(
+            classes,
+            "classe_consumo",
+            "potencia_total_mw",
+            height=480,
+        )
+
+    st.divider()
+    section("Classes por estado", "Mapa de intensidade — potência instalada (MW)")
+    heatmap(
+        states_classes,
+        "uf",
+        "classe_consumo",
+        "potencia_total_mw",
+        height=700,
+    )
+
+    st.divider()
+    section("Classe de consumo × modalidade")
+    heatmap(
+        classes_modalities,
+        "classe_consumo",
+        "modalidade",
+        "potencia_total_mw",
+        height=520,
+    )
+
+    with st.expander("Tabela de classes de consumo"):
+        table(classes, 480)
+    with st.expander("Tabela de cruzamento por estado"):
+        table(states_classes, 600)
+
+
+# ============================================================
+# PAGE: OUTLIER ANALYSIS
+# ============================================================
+
+def page_outliers(api_url, filters):
+    title_block(
+        "GRIDMIND / 05 — STATISTICAL DIAGNOSTICS",
+        "Anomalias de potência",
+        "Identificação estatística de valores extremos por modalidade "
+        "e porte, utilizando IQR sobre o logaritmo natural da potência.",
+    )
+
+    with st.expander("Parâmetros da análise", expanded=True):
+        a, b = st.columns(2)
+        min_group = a.number_input(
+            "Tamanho mínimo do grupo",
+            min_value=1,
+            max_value=100000,
+            value=30,
+            step=5,
+        )
+        threshold = b.number_input(
+            "Limite de potência extrema (kW)",
+            min_value=1.0,
+            max_value=10000000.0,
+            value=4000.0,
+            step=100.0,
+        )
+
+    try:
+        with st.spinner("Executando análise estatística..."):
+            report = cached_outliers(
+                api_url,
+                filters,
+                int(min_group),
+                float(threshold),
+            )
+    except GridMindAPIError as exc:
+        st.error("Não foi possível executar a análise de anomalias.")
+        st.code(str(exc))
+        return
+
+    metric_row([
+        ("Registros analisados", integer(report.get("total_registros")), None),
+        ("Registros válidos", integer(report.get("registros_validos")), None),
+        ("Registros inválidos", integer(report.get("registros_invalidos")), None),
+        ("Potências extremas", integer(report.get("total_potencias_extremas")), None),
+    ])
+
+    groups = frame(report.get("grupos", []))
+    st.divider()
+
+    if groups.empty:
+        empty_state()
+        return
+
+    eligible = groups[groups["status"] == "ANALISADO"].copy()
+    total_outliers = eligible["total_outliers"].sum() if not eligible.empty else 0
+
+    metric_row([
+        ("Grupos identificados", integer(len(groups)), None),
+        ("Grupos elegíveis", integer(len(eligible)), None),
+        ("Outliers estatísticos", integer(total_outliers), None),
+        ("Limite extremo", f"{number(threshold, 0)} kW", None),
+    ])
+
+    if not eligible.empty:
+        st.divider()
+        section("Outliers por grupo", "Quantidade de registros acima do limite IQR")
+        eligible["grupo"] = (
+            eligible["modalidade"].astype(str)
+            + " / "
+            + eligible["porte"].astype(str)
+        )
+        bar_chart(
+            eligible,
+            "grupo",
+            "total_outliers",
+            height=max(390, min(850, len(eligible) * 34 + 100)),
+            limit=30,
+            color=AMBER,
+        )
+
+    section("Resultado por modalidade e porte")
+    table(groups, 620)
+
+    st.warning(
+        "Outlier estatístico não representa, isoladamente, irregularidade "
+        "regulatória ou erro cadastral. A classificação indica valores "
+        "atípicos em relação ao grupo analisado."
+    )
+
+    st.caption(
+        f"Método: {report.get('metodo', 'N/D')} · "
+        f"Tamanho mínimo: {report.get('min_group_size', min_group)}"
+    )
+
+
+# ============================================================
+# PAGE: DATA QUALITY
+# ============================================================
 
 def page_quality(api):
-    st.markdown('<div class="gm-eyebrow">DATA QUALITY / 04</div>', unsafe_allow_html=True)
-    st.title("Qualidade dos dados")
-    st.markdown('<div class="gm-subtitle">Confiabilidade, consistência e cobertura da base.</div>', unsafe_allow_html=True)
+    title_block(
+        "GRIDMIND / 06 — DATA GOVERNANCE",
+        "Qualidade e confiabilidade",
+        "Avaliação independente dos filtros analíticos. "
+        "As regras são executadas sobre a base integral.",
+    )
 
-    st.info("A avaliação executa verificações diretamente sobre o dataset e é acionada manualmente.")
-
-    if st.button("Executar avaliação de qualidade", type="primary"):
+    if st.button("Executar avaliação completa", type="primary"):
         try:
-            with st.spinner("Executando verificações..."):
+            with st.spinner("Executando regras de qualidade sobre o dataset..."):
                 st.session_state["quality_report"] = api.quality()
                 st.session_state.pop("quality_error", None)
         except GridMindAPIError as exc:
@@ -303,97 +1074,101 @@ def page_quality(api):
 
     report = st.session_state.get("quality_report")
     if not report:
-        st.caption("Nenhuma avaliação executada nesta sessão.")
+        st.info("Execute a avaliação para carregar o relatório de qualidade.")
         return
 
     summary = report.get("summary", {})
+    metadata = report.get("metadata", {})
     status = summary.get("status", "unknown")
-    labels = {
-        "passed": "APROVADO",
-        "warning": "ATENÇÃO",
-        "failed": "FALHAS ENCONTRADAS",
-    }
 
     if status == "passed":
-        st.success(labels[status])
+        st.success("BASE APROVADA — Nenhuma observação de erro ou alerta.")
     elif status == "warning":
-        st.warning(labels[status])
+        st.warning("ATENÇÃO — Foram identificadas observações que exigem revisão.")
     else:
-        st.error(labels.get(status, status))
+        st.error("FALHAS IDENTIFICADAS — Existem observações classificadas como erro.")
 
-    a, b, c, d = st.columns(4)
-    a.metric("Regras avaliadas", fmt_int(summary.get("total_checks", 0)))
-    b.metric("Regras com erro", fmt_int(summary.get("error_rules", 0)))
-    c.metric("Regras com alerta", fmt_int(summary.get("warning_rules", 0)))
-    d.metric("Observações com erro", fmt_int(summary.get("error_observations", 0)))
+    metric_row([
+        ("Registros", integer(metadata.get("total_records")), None),
+        ("Regras avaliadas", integer(summary.get("total_checks")), None),
+        ("Regras com erro", integer(summary.get("error_rules")), None),
+        ("Regras com alerta", integer(summary.get("warning_rules")), None),
+    ])
+
+    metric_row([
+        ("Observações de erro", integer(summary.get("error_observations")), None),
+        ("Observações de alerta", integer(summary.get("warning_observations")), None),
+        ("Períodos de referência", integer(metadata.get("reference_period_count")), None),
+        ("Status", str(status).upper(), None),
+    ])
 
     st.divider()
-    st.markdown("#### Resultado por regra")
-    show_table(report.get("checks", []), 600)
+    checks = frame(report.get("checks", []))
 
-    with st.expander("Cobertura do dataset"):
-        st.json(report.get("coverage", {}))
+    if not checks.empty:
+        section("Resultado das regras", "Observações por regra de validação")
+        checks = checks.sort_values(
+            ["severity", "observed"],
+            ascending=[True, False],
+        )
+        chart_data = checks[checks["observed"] > 0].copy()
 
-    with st.expander("Proveniência e metadados"):
+        if not chart_data.empty:
+            chart_data["rule_label"] = (
+                chart_data["rule_id"].astype(str)
+                + " — "
+                + chart_data["description"].astype(str)
+            )
+            bar_chart(
+                chart_data,
+                "rule_label",
+                "observed",
+                height=max(400, min(900, len(chart_data) * 34 + 100)),
+                limit=30,
+                color=RED,
+            )
+        else:
+            st.success("Todas as regras foram aprovadas sem observações.")
+
+        table(checks, 650)
+
+    coverage = report.get("coverage", {})
+    if coverage:
+        st.divider()
+        section("Cobertura dos campos", "Disponibilidade de dados complementares")
+
+        coverage_rows = []
+        for name, values in coverage.items():
+            coverage_rows.append({
+                "Campo": name,
+                "Presentes": values.get("present"),
+                "Ausentes": values.get("missing"),
+                "Cobertura (%)": values.get("coverage_pct"),
+            })
+
+        coverage_df = pd.DataFrame(coverage_rows)
+        bar_chart(
+            coverage_df,
+            "Campo",
+            "Cobertura (%)",
+            height=340,
+            limit=20,
+            color=CYAN,
+        )
+        table(coverage_df, 260)
+
+    with st.expander("Metadados do dataset"):
+        st.json(metadata)
+
+    with st.expander("Proveniência"):
         st.json(report.get("provenance", {}))
 
-    st.caption(f'Processado em: {report.get("processed_at", "N/D")}')
+    st.caption(f"Processado em: {report.get('processed_at', 'N/D')}")
 
 
-# Navegação
-api = GridMindAPIClient(API_URL)
-
-try:
-    filter_options = api.filter_options()
-except GridMindAPIError as exc:
-    st.error("N?o foi poss?vel carregar as op??es dos filtros.")
-    st.code(str(exc))
-    st.stop()
-
-
-with st.sidebar:
-    st.markdown("""
-    <div style="padding:12px 0;">
-      <div style="font-family:'DM Mono',monospace;color:#00ff41;letter-spacing:.16em;">⚡ GRIDMIND</div>
-      <div style="font-size:1.15rem;font-weight:800;">BRAZILIAN DISTRIBUTED GENERATION INTELLIGENCE</div>
-      <div style="font-size:.7rem;color:#89968d;">BRAZILIAN GD / MMGD DATA PLATFORM</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.divider()
-    page = st.radio(
-        "NAVEGAÇÃO",
-        ["Visão geral", "Mercado", "Geração", "Qualidade"],
-    )
-    st.divider()
-    st.markdown("**FILTROS GLOBAIS**")
-    selected_filters = {
-        "ufs": st.multiselect("Estado (UF)", filter_options.get("ufs", [])),
-        "modalidades": st.multiselect(
-            "Modalidade", filter_options.get("modalidades", [])
-        ),
-        "classes_consumo": st.multiselect(
-            "Classe de consumo", filter_options.get("classes_consumo", [])
-        ),
-        "distribuidoras": st.multiselect(
-            "Distribuidora", filter_options.get("distribuidoras", [])
-        ),
-    }
-
-    st.divider()
-    st.caption("FONTE DE DADOS")
-    st.caption("ANEEL · Micro e Minigeração Distribuída")
-    st.caption("API")
-    st.code(API_URL, language=None)
-
-    if st.button("Atualizar dados", use_container_width=True):
-        load_data.clear()
-        st.session_state.pop("quality_report", None)
-        st.rerun()
-
-    st.divider()
-    st.caption("Cache analítico: 5 minutos")
-
+# ============================================================
+# APPLICATION SHELL
+# ============================================================
 
 api = GridMindAPIClient(API_URL)
 
@@ -402,26 +1177,148 @@ try:
     if health.get("status") != "ok":
         st.error("A API respondeu com estado inesperado.")
         st.stop()
-    data = load_data(API_URL, selected_filters)
+
+    options = cached_filter_options(API_URL)
+
 except GridMindAPIError as exc:
     st.error("Não foi possível conectar à GridMind API.")
     st.code(str(exc))
-    st.info("Inicie a API com: python -m uvicorn gridmind.api.app:app --reload")
+    st.info("Inicie a API antes do dashboard.")
     st.stop()
 
 
-if page == "Visão geral":
-    page_overview(data)
-elif page == "Mercado":
-    page_market(data)
-elif page == "Geração":
-    page_generation(data)
-elif page == "Qualidade":
+PAGES = [
+    "Visão geral",
+    "Mercado",
+    "Geração",
+    "Consumo",
+    "Anomalias",
+    "Qualidade",
+]
+
+with st.sidebar:
+    st.markdown(
+        """
+        <div style="padding:8px 0 15px;">
+            <div class="gm-brand">⚡ GRIDMIND</div>
+            <div style="font-size:1.13rem;font-weight:800;line-height:1.25;margin-top:9px;">
+                Energy<br>Intelligence
+            </div>
+            <div class="gm-sidebar-caption" style="margin-top:9px;">
+                Brazil · Distributed Generation
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.divider()
+    st.markdown('<div class="gm-sidebar-caption">Workspace</div>', unsafe_allow_html=True)
+
+    page = st.radio(
+        "Navegação",
+        PAGES,
+        label_visibility="collapsed",
+    )
+
+    st.divider()
+    st.markdown('<div class="gm-sidebar-caption">Filtros globais</div>', unsafe_allow_html=True)
+
+    selected_filters = {
+        "ufs": st.multiselect(
+            "Estado",
+            options.get("ufs", []),
+            placeholder="Todos os estados",
+        ),
+        "modalidades": st.multiselect(
+            "Modalidade",
+            options.get("modalidades", []),
+            placeholder="Todas as modalidades",
+        ),
+        "classes_consumo": st.multiselect(
+            "Classe de consumo",
+            options.get("classes_consumo", []),
+            placeholder="Todas as classes",
+        ),
+        "distribuidoras": st.multiselect(
+            "Distribuidora",
+            options.get("distribuidoras", []),
+            placeholder="Todas as distribuidoras",
+        ),
+    }
+
+    active_filters = sum(bool(values) for values in selected_filters.values())
+    st.caption(f"{active_filters} dimensões com filtros ativos")
+
+    if st.button("Limpar filtros", use_container_width=True):
+        for key in ("ufs", "modalidades", "classes_consumo", "distribuidoras"):
+            st.session_state.pop(f"{key}", None)
+        st.rerun()
+
+    st.divider()
+    st.markdown('<div class="gm-sidebar-caption">Fonte</div>', unsafe_allow_html=True)
+    st.caption("ANEEL · Micro e Minigeração Distribuída")
+    st.caption("API")
+    st.code(API_URL, language=None)
+
+    if st.button("Atualizar dados", use_container_width=True):
+        cached_filter_options.clear()
+        cached_common_data.clear()
+        cached_consumption_data.clear()
+        cached_cross_data.clear()
+        cached_outliers.clear()
+        st.session_state.pop("quality_report", None)
+        st.rerun()
+
+    st.divider()
+    st.caption("Cache analítico · 5 minutos")
+    st.caption("GridMind · Data platform")
+
+
+# ============================================================
+# ROUTING AND DATA LOADING
+# ============================================================
+
+if page == "Qualidade":
     page_quality(api)
 
+elif page == "Anomalias":
+    page_outliers(API_URL, selected_filters)
 
-st.markdown("""
-<div class="gm-footer">
-GRIDMIND · OPEN SOURCE ENERGY INTELLIGENCE · DADOS PÚBLICOS ANEEL · BRASIL
-</div>
-""", unsafe_allow_html=True)
+else:
+    try:
+        with st.spinner("Consultando indicadores analíticos..."):
+            data = cached_common_data(API_URL, selected_filters)
+
+        if page == "Visão geral":
+            page_overview(data)
+
+        elif page == "Mercado":
+            cross = cached_cross_data(API_URL, selected_filters)
+            page_market(data, cross)
+
+        elif page == "Geração":
+            cross = cached_cross_data(API_URL, selected_filters)
+            page_generation(data, cross)
+
+        elif page == "Consumo":
+            consumption = cached_consumption_data(API_URL, selected_filters)
+            page_consumption(consumption)
+
+    except GridMindAPIError as exc:
+        st.error("Falha ao carregar os dados analíticos.")
+        st.code(str(exc))
+        st.info(
+            "Verifique se a API está ativa e se o dataset Parquet "
+            "foi processado."
+        )
+
+
+st.markdown(
+    """
+    <div class="gm-footer">
+        GRIDMIND · ENERGY INTELLIGENCE · PUBLIC ANEEL DATA · BRAZIL
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
