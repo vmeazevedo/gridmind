@@ -299,7 +299,7 @@ def render_geography(filters: dict[str, list[str]]) -> None:
     metric_grid([
         ("Estados", fmt(report.get("total_estados")), None),
         ("Municípios com MMGD", fmt(report.get("total_municipios_com_mmgd")), None),
-        ("Potência instalada", f'{fmt(report.get('potencia_total_mw'), 2)} MW', None),
+        ("Potência instalada", f"{fmt(report.get('potencia_total_mw'), 2)} MW", None),
         ("Municípios no ranking", str(len(as_frame(municipalities))), None),
     ])
     geo = states.dropna(subset=["latitude", "longitude"]) if not states.empty and {"latitude", "longitude"}.issubset(states.columns) else pd.DataFrame()
@@ -434,7 +434,7 @@ def build_dashboard() -> None:
         with ui.row().classes("items-center gap-2"):
             ui.label("ANEEL · MMGD").classes("text-xs gm-muted")
             ui.badge("API ONLINE", color="positive").props("outline")
-            ui.button(icon="refresh", on_click=lambda: (_cache.clear(), render_content.refresh())).props("flat round dense").tooltip("Atualizar dados")
+            ui.button(icon="refresh", on_click=lambda: (_cache.clear(), render_render_content.refresh())).props("flat round dense").tooltip("Atualizar dados")
 
     with ui.left_drawer(value=True).classes("q-pa-md"):
         ui.label("WORKSPACE").classes("gm-muted text-xs tracking-widest q-mb-sm")
@@ -466,17 +466,17 @@ def build_dashboard() -> None:
 
     def set_filter(key: str, value: list[str]) -> None:
         state["filters"][key] = value or []
-        content.refresh()
+        render_content.refresh()
 
     def clear_filters() -> None:
         state["filters"] = {"ufs": [], "modalidades": [], "classes_consumo": [], "distribuidoras": []}
         for control in filter_controls.values():
             control.set_value([])
-        content.refresh()
+        render_content.refresh()
 
     def change_page(page: str) -> None:
         state["page"] = page
-        content.refresh()
+        render_content.refresh()
 
     @ui.refreshable
     def render_content() -> None:
@@ -524,19 +524,19 @@ def build_dashboard() -> None:
             with ui.card().classes("gm-panel w-full"):
                 ui.label("Falha ao consultar a API").classes("text-lg font-bold")
                 ui.label(str(exc)).classes("gm-muted")
-                ui.button("Tentar novamente", on_click=lambda: content.refresh()).props("outline no-caps")
+                ui.button("Tentar novamente", on_click=lambda: render_content.refresh()).props("outline no-caps")
 
     def run_quality() -> None:
         try:
             state["quality_report"] = api.quality()
-            content.refresh()
+            render_content.refresh()
         except GridMindAPIError as exc:
             ui.notify(f"Falha na avaliação: {exc}", type="negative")
 
     def update_outlier(key: str, value: Any) -> None:
         state[key] = value
         _cache.pop("outliers:" + repr({**params(state["filters"]), "min_group_size": state["min_group"], "extreme_threshold_kw": state["threshold"]}), None)
-        content.refresh()
+        render_content.refresh()
 
     with content:
         render_content()
