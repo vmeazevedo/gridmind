@@ -400,6 +400,8 @@ def build_dashboard() -> None:
     state = {"page": "Visão geral", "filters": {"ufs": [], "modalidades": [], "classes_consumo": [], "distribuidoras": []},
              "min_group": 30, "threshold": 4000.0}
 
+    filter_controls = {}
+
     ui.add_head_html("""
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -444,7 +446,6 @@ def build_dashboard() -> None:
                 ui.button(f"{number}   {name}", on_click=lambda p=name: change_page(p)).props("flat align=left no-caps").classes("w-full")
         ui.separator().classes("q-my-md")
         ui.label("FILTROS GLOBAIS").classes("gm-muted text-xs tracking-widest")
-        filter_controls = {}
         filter_specs = [
             ("ufs", "Estado", "ufs"),
             ("modalidades", "Modalidade", "modalidades"),
