@@ -46,6 +46,12 @@ class GridMindAPIClient:
     def health(self):
         return self.get("/health")
 
+    def sources(self):
+        return self.get("/api/v1/sources")
+
+    def indicators(self, source: str):
+        return self.get(f"/api/v1/sources/{source}")
+
     def filter_options(self):
         return self.get("/api/v1/analytics/filters")
 

@@ -37,6 +37,7 @@ PAGES = {
     "Evolução temporal": ("06", "Evolução do mercado", "Comparação entre snapshots mensais efetivamente armazenados."),
     "Anomalias": ("07", "Diagnóstico estatístico", "Identificação de valores extremos por modalidade e porte."),
     "Qualidade": ("08", "Governança de dados", "Validação independente da base integral da ANEEL."),
+    "Fontes públicas": ("09", "Indicadores do setor", "Cada fonte usa seu próprio período e recorte. Os filtros de MMGD não se aplicam aqui."),
 }
 
 api = GridMindAPIClient(API_URL)
@@ -383,12 +384,42 @@ def render_quality(report: dict[str, Any]) -> None:
     ui.label(f"Processado em: {report.get('processed_at', 'N/D')}").classes("gm-muted text-xs")
 
 
+def render_sources() -> None:
+    for source in api.sources():
+        key = source["id"]
+        with panel(source["title"], f'{source["dimension"]} · {source["unit"]}'):
+            ui.link("Consultar publicação oficial", source["page"], new_tab=True).classes("text-xs")
+            if not source["available"]:
+                ui.label("Aguardando importação").classes("gm-muted")
+                ui.code(f"python scripts/ingest_sector.py {key}")
+                continue
+            frame = as_frame(api.indicators(key))
+            ui.label(f'Importado em {frame.iloc[0]["imported_at"]}').classes("gm-muted text-xs")
+            if key == "aneel_siga":
+                ui.label(f'Data da base · {frame.iloc[0]["period"]}')
+                chart_frame(frame, "category", "value", "25 maiores potências por UF (kW)", height=620)
+            else:
+                figure = go.Figure()
+                for category, group in frame.sort_values("period").groupby("category"):
+                    figure.add_scatter(x=group["period"], y=group["value"], name=category,
+                                       mode="lines+markers", connectgaps=False)
+                figure.update_layout(template="plotly_dark", paper_bgcolor=BG, plot_bgcolor=BG,
+                                     yaxis_title=source["unit"], height=380, colorway=PALETTE)
+                ui.plotly(figure).classes("w-full")
+            if frame["provisional"].any():
+                ui.label("* Dados preliminares da EPE").classes("gm-muted text-xs")
+            with ui.expansion("Ver valores").classes("w-full"):
+                rows = frame[["period", "category", "value"]].copy()
+                rows["period"] = rows["period"] + frame["provisional"].map({True: "*", False: ""})
+                rows.columns = ["Referência", source["dimension"], source["unit"]]
+                ui.table.from_pandas(rows, pagination=12).classes("w-full gm-table")
+
+
 def build_dashboard() -> None:
     try:
         health = api.health()
         if health.get("status") != "ok":
             raise GridMindAPIError(f"API respondeu com status inesperado: {health}")
-        filter_options = cached("filter-options", api.filter_options)
     except GridMindAPIError as exc:
         with ui.column().classes("absolute-center items-center"):
             ui.label("GRIDMIND").classes("gm-brand")
@@ -397,7 +428,14 @@ def build_dashboard() -> None:
             ui.button("Tentar novamente", on_click=lambda: ui.navigate.reload()).props("outline")
         return
 
-    state = {"page": "Visão geral", "filters": {"ufs": [], "modalidades": [], "classes_consumo": [], "distribuidoras": []},
+    try:
+        filter_options = cached("filter-options", api.filter_options)
+        initial_page = "Visão geral"
+    except GridMindAPIError:
+        filter_options = {}
+        initial_page = "Fontes públicas"
+
+    state = {"page": initial_page, "filters": {"ufs": [], "modalidades": [], "classes_consumo": [], "distribuidoras": []},
              "min_group": 30, "threshold": 4000.0}
 
     filter_controls = {}
@@ -448,7 +486,7 @@ def build_dashboard() -> None:
             ui.label("⚡ GRIDMIND").classes("gm-brand")
             ui.label("ENERGY INTELLIGENCE").classes("text-xs gm-muted tracking-widest")
         with ui.row().classes("items-center gap-2"):
-            ui.label("ANEEL · MMGD").classes("text-xs gm-muted")
+            ui.label("Setor elétrico").classes("text-xs gm-muted")
             ui.badge("API ONLINE", color="positive").props("outline")
             ui.button(icon="refresh", on_click=lambda: (_cache.clear(), render_content.refresh())).props("flat round dense").tooltip("Atualizar dados")
 
@@ -459,7 +497,7 @@ def build_dashboard() -> None:
             for name, (number, _, _) in PAGES.items():
                 ui.button(f"{number}   {name}", on_click=lambda p=name: change_page(p)).props("flat align=left no-caps").classes("w-full")
         ui.separator().classes("q-my-md")
-        ui.label("FILTROS GLOBAIS").classes("gm-muted text-xs tracking-widest")
+        ui.label("FILTROS DE MMGD").classes("gm-muted text-xs tracking-widest")
         filter_specs = [
             ("ufs", "Estado", "ufs"),
             ("modalidades", "Modalidade", "modalidades"),
@@ -472,7 +510,7 @@ def build_dashboard() -> None:
             filter_controls[key] = control
         ui.button("Limpar filtros", on_click=clear_filters).props("outline no-caps").classes("w-full q-mt-sm")
         ui.separator().classes("q-my-md")
-        ui.label("FONTE").classes("gm-muted text-xs tracking-widest")
+        ui.label("FONTE DOS FILTROS").classes("gm-muted text-xs tracking-widest")
         ui.label("ANEEL · Micro e Minigeração Distribuída").classes("text-xs")
         ui.label(API_URL).classes("gm-muted text-xs")
 
@@ -491,7 +529,9 @@ def build_dashboard() -> None:
             ui.label("DADOS PÚBLICOS · BRASIL").classes("gm-muted text-xs")
         ui.separator()
         try:
-            if page == "Qualidade":
+            if page == "Fontes públicas":
+                render_sources()
+            elif page == "Qualidade":
                 with ui.row().classes("items-center"):
                     ui.button("Executar avaliação completa", icon="fact_check",
                               on_click=lambda: run_quality()).props("color=positive no-caps")

@@ -17,10 +17,43 @@ Build a self-hosted intelligence platform for the Brazilian electricity sector, 
 - Cross-dimensional analytics, market shares, CR4, CR10 and HHI.
 - Statistical power outlier detection using stratified log-IQR.
 - Dataset quality assessment and versioned REST API.
-- Eight-section NiceGUI dashboard with global filters, dark visual system, Plotly charts and data tables.
+- NiceGUI dashboard with MMGD filters, public sector indicators, Plotly charts and data tables.
 - Interactive API documentation through OpenAPI, Swagger UI and ReDoc.
 
+## Public sector indicators
+
+Run from the repository root after installation. The **Fontes públicas** dashboard
+page and the sources API read local Parquet files in `data/processed`.
+
+| ID | Publication | Indicator |
+|---|---|---|
+| `ccee` | [CCEE PLD](https://dadosabertos.ccee.org.br/dataset/pld_media_mensal) | Monthly average price per submarket in R$/MWh |
+| `ons` | [ONS Carga Mensal](https://dados.ons.org.br/dataset/carga-mensal) | Monthly average load per subsystem in MW, excluding zero placeholders |
+| `epe` | [EPE Consumo](https://www.epe.gov.br/pt/publicacoes-dados-abertos/publicacoes/consumo-de-energia-eletrica) | National monthly consumption in MWh, total and four classes. Asterisks mark preliminary values |
+| `aneel_siga` | [ANEEL SIGA](https://dadosabertos.aneel.gov.br/dataset/siga-sistema-de-informacoes-de-geracao-da-aneel) | Inspected capacity in kW for operating plants by principal state on the publication date |
+
+```powershell
+python scripts/ingest_sector.py all
+python scripts/ingest_sector.py ons
+python scripts/ingest_sector.py ccee --files data/raw/pld_media_mensal_2025.csv data/raw/pld_media_mensal_2026.csv
+```
+
+Each successful import replaces the corresponding series. Include all desired years
+when importing CCEE files locally. The automatic CCEE importer requests all CSV
+resources in the public catalog. If the portal returns HTTP 403, use official CSVs
+obtained through authorized access. Local imports also support ONS and SIGA CSVs
+and the EPE workbook. A failed import preserves the previous file. The batch
+continues with the other sources and exits with code 1 if any import failed.
+
+Monthly dates use the first of the reference month. The EPE total already includes
+the individual classes. Each series has its own coverage and units. Open Energy
+is planned for a future phase subject to API availability and explicit consent.
+
 ## API
+
+Use `GET /api/v1/sources` for the catalog, units and local availability.
+`GET /api/v1/sources/{source}?periods=12` returns the latest 1–120 reference
+periods with all categories and UTC import time. Unknown or unavailable sources return 404.
 
 The API is built with FastAPI. The processed dataset is expected at \`data/processed/aneel_mmgd.parquet\`.
 
