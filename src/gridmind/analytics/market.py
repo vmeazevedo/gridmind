@@ -280,9 +280,9 @@ def get_market_intelligence(
                 "concentracao. N?o s?o uma medida de penetra??o."
             ),
             "crescimento": (
-                "Nao calculado: a base atual ? um retrato cadastral e n?o "
+                "N?o calculado: a base atual ? um retrato cadastral e n?o "
                 "cont?m uma data confi?vel de entrada em opera??o nem "
-                "historico de snapshots."
+                "hist?rico de snapshots."
             ),
         },
     }

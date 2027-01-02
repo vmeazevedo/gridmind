@@ -1,4 +1,5 @@
 import duckdb
+import pytest
 
 from gridmind.analytics.temporal import get_temporal_analysis
 
@@ -61,7 +62,7 @@ def test_temporal_analysis_compares_full_monthly_snapshots(tmp_path):
     assert latest["total_empreendimentos"] == 3
     assert latest["potencia_total_mw"] == 0.04
     assert latest["variacao_empreendimentos"] == 1
-    assert latest["variacao_potencia_mw"] == 0.01
+    assert latest["variacao_potencia_mw"] == pytest.approx(0.01)
 
 
 def test_temporal_analysis_without_snapshots(tmp_path):
