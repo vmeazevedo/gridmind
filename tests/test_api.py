@@ -35,6 +35,19 @@ class FakeQualityService:
         return {"summary": {"status": "warning"}}
 
 
+def test_root_endpoint():
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "service": "gridmind-api",
+        "status": "ok",
+        "health": "/health",
+        "docs": "/docs",
+        "openapi": "/openapi.json",
+    }
+
+
 def test_health_endpoint():
     response = client.get("/health")
 
