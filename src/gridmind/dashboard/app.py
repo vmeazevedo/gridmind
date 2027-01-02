@@ -1057,8 +1057,8 @@ def page_temporal(report):
     title_block(
         "GRIDMIND / 05 ? EVOLUCAO TEMPORAL",
         "Evolucao do mercado",
-        "Comparacao do estoque cadastral de geracao distribuida "
-        "entre capturas mensais integrais da base ANEEL.",
+        "Explore os snapshots mensais integrais da base ANEEL "
+        "e compare os indicadores historicos por competencia.",
     )
 
     series = frame(report.get("serie", []))
@@ -1074,25 +1074,123 @@ def page_temporal(report):
         )
         return
 
-    latest = series.iloc[-1]
-    previous = series.iloc[-2] if len(series) > 1 else None
+    series = series.sort_values("mes").reset_index(drop=True)
+    series["ano"] = series["mes"].str[:4]
+    series["mes_numero"] = series["mes"].str[5:7]
 
-    metric_row([
-        ("Empreendimentos", integer(latest["total_empreendimentos"]),
-         f'{integer(latest["variacao_empreendimentos"])} vs. snapshot anterior'
-         if previous is not None else "Primeiro snapshot"),
-        ("Potencia instalada", f'{number(latest["potencia_total_mw"], 2)} MW',
-         f'{number(latest["variacao_potencia_mw"], 2)} MW vs. anterior'
-         if previous is not None else "Primeiro snapshot"),
-        ("Snapshots", integer(report.get("quantidade_snapshots")), None),
-        ("Periodo", f'{report.get("primeiro_snapshot")} ? {report.get("ultimo_snapshot")}', None),
-    ])
+    month_names = {
+        "01": "Janeiro", "02": "Fevereiro", "03": "Marco",
+        "04": "Abril", "05": "Maio", "06": "Junho",
+        "07": "Julho", "08": "Agosto", "09": "Setembro",
+        "10": "Outubro", "11": "Novembro", "12": "Dezembro",
+    }
+
+    years = sorted(series["ano"].unique().tolist())
+    latest_year = years[-1]
 
     st.divider()
     section(
-        "Estoque cadastral",
-        "Evolucao do total de empreendimentos observados em cada captura.",
+        "Consultar competencia",
+        "Selecione um ano e um mes com snapshot efetivamente armazenado.",
     )
+
+    year_col, month_col, info_col = st.columns([1, 1, 2])
+
+    with year_col:
+        selected_year = st.selectbox(
+            "Ano",
+            options=years,
+            index=years.index(latest_year),
+            key="temporal_selected_year",
+        )
+
+    year_series = series[series["ano"] == selected_year].copy()
+    available_months = sorted(year_series["mes_numero"].unique().tolist())
+    month_options = {
+        f"{month} ? {month_names.get(month, month)}": month
+        for month in available_months
+    }
+
+    with month_col:
+        selected_month_label = st.selectbox(
+            "Mes",
+            options=list(month_options.keys()),
+            index=len(month_options) - 1,
+            key=f"temporal_selected_month_{selected_year}",
+        )
+
+    selected_month = month_options[selected_month_label]
+    selected_key = f"{selected_year}-{selected_month}"
+    selected_position = int(
+        series.index[series["mes"] == selected_key][0]
+    )
+    selected = series.iloc[selected_position]
+    previous = (
+        series.iloc[selected_position - 1]
+        if selected_position > 0 else None
+    )
+
+    with info_col:
+        st.markdown("")
+        st.caption(
+            f"Snapshot selecionado: **{selected_key}.parquet**"
+        )
+        st.caption(
+            f"{len(year_series)} competencia(s) disponivel(is) em {selected_year}."
+        )
+
+    st.divider()
+    section(
+        f"Indicadores ? {month_names.get(selected_month, selected_month)} de {selected_year}",
+        "Valores calculados diretamente sobre o Parquet integral da competencia.",
+    )
+
+    metric_row([
+        (
+            "Empreendimentos",
+            integer(selected["total_empreendimentos"]),
+            (
+                f'{integer(selected["variacao_empreendimentos"])} vs. snapshot anterior'
+                if previous is not None else "Primeiro snapshot armazenado"
+            ),
+        ),
+        (
+            "Potencia instalada",
+            f'{number(selected["potencia_total_mw"], 2)} MW',
+            (
+                f'{number(selected["variacao_potencia_mw"], 2)} MW vs. anterior'
+                if previous is not None else "Primeiro snapshot armazenado"
+            ),
+        ),
+        ("Estados", integer(selected["estados"]), None),
+        ("Municipios", integer(selected["municipios"]), None),
+    ])
+
+    metric_row([
+        ("Distribuidoras", integer(selected["distribuidoras"]), None),
+        ("Snapshots armazenados", integer(report.get("quantidade_snapshots")), None),
+        ("Primeira competencia", str(report.get("primeiro_snapshot")), None),
+        ("Ultima competencia", str(report.get("ultimo_snapshot")), None),
+    ])
+
+    if previous is None:
+        st.info(
+            "Esta e a primeira competencia armazenada. "
+            "A variacao em relacao a um snapshot anterior ainda nao existe."
+        )
+    else:
+        st.caption(
+            f"Comparacao: {previous['mes']} ? {selected_key}. "
+            "A variacao representa diferenca entre estoques cadastrais."
+        )
+
+    st.divider()
+    section(
+        "Evolucao historica",
+        "Os graficos abaixo mantem todas as competencias disponiveis, "
+        "independentemente do filtro selecionado.",
+    )
+
     fig = go.Figure()
     fig.add_trace(go.Scatter(
         x=series["mes"],
@@ -1102,6 +1200,12 @@ def page_temporal(report):
         line={"color": GREEN, "width": 3},
         marker={"size": 8},
     ))
+    fig.add_vline(
+        x=selected_key,
+        line_dash="dash",
+        line_color=AMBER,
+        annotation_text="Competencia selecionada",
+    )
     base_figure(fig, 390)
     fig.update_layout(
         yaxis_title="Empreendimentos",
@@ -1111,6 +1215,7 @@ def page_temporal(report):
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
 
     left, right = st.columns(2, gap="large")
+
     with left:
         section("Potencia instalada", "Estoque observado em MW")
         fig = go.Figure()
@@ -1121,6 +1226,7 @@ def page_temporal(report):
             line={"color": CYAN, "width": 3},
             marker={"size": 8},
         ))
+        fig.add_vline(x=selected_key, line_dash="dash", line_color=AMBER)
         base_figure(fig, 350)
         fig.update_layout(yaxis_title="MW", xaxis_title="Mes")
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
@@ -1137,6 +1243,7 @@ def page_temporal(report):
                 y=changes["variacao_potencia_mw"],
                 marker_color=CYAN,
             ))
+            fig.add_vline(x=selected_key, line_dash="dash", line_color=AMBER)
             base_figure(fig, 350)
             fig.update_layout(yaxis_title="Variacao (MW)", xaxis_title="Mes")
             st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
@@ -1144,7 +1251,7 @@ def page_temporal(report):
     st.divider()
     section("Historico completo", "Indicadores calculados sobre cada Parquet integral")
     table(
-        series,
+        series.drop(columns=["ano", "mes_numero"]),
         420,
         rename={
             "mes": "Mes",
