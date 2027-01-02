@@ -155,6 +155,13 @@ def market_concentration(
     )
 
 
+@router.get("/temporal")
+def temporal_analysis(
+    service: AnalyticsService = Depends(get_analytics_service),
+):
+    return execute_service(service.get_temporal_analysis)
+
+
 @router.get("/power-outliers")
 def power_outliers(
     min_group_size: int = Query(default=30, ge=1),

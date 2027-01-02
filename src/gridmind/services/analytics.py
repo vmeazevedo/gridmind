@@ -95,5 +95,9 @@ class AnalyticsService:
 
         return self._delegate(get_market_intelligence, filters)
 
+    def get_temporal_analysis(self):
+        from gridmind.analytics.temporal import get_temporal_analysis
+        return get_temporal_analysis()
+
     def get_filter_options(self):
         return aneel.get_filter_options(self.source)

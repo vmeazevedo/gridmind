@@ -91,7 +91,7 @@ The market intelligence endpoint returns market shares by installed capacity and
 
 State profiles describe observed MMGD activity in the dataset. They are not penetration rates because the source does not provide the total number of consumers or municipalities as denominators.
 
-Growth rates are intentionally not estimated from cadastral update dates. Reliable temporal analysis requires historical snapshots, which are part of the time-series milestone.
+Temporal analysis is based on immutable monthly snapshots of the complete processed ANEEL Parquet dataset. Each snapshot is stored under `data/snapshots/aneel_mmgd/AAAA-MM.parquet`, with a JSON metadata file containing capture time, row count, installed capacity, file size, and SHA-256. Run `python scripts/snapshot_aneel.py` after the monthly data ingestion and transformation to capture the current month. Existing snapshots are never overwritten unless `--replace` is explicitly used. The temporal API compares observed stock between available snapshots; these differences are not necessarily monthly new connections because cadastral corrections and removals can also change the stock. The historical series starts with the first snapshot collected by GridMind; no historical snapshots are fabricated.
 
 The outlier endpoint also accepts:
 

@@ -316,6 +316,11 @@ def cached_outliers(base_url, filters, min_group_size, threshold):
     return api.get("/api/v1/analytics/power-outliers", params)
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_temporal(base_url):
+    return GridMindAPIClient(base_url).get("/api/v1/analytics/temporal")
+
+
 # ============================================================
 # FORMATTERS AND DATA HELPERS
 # ============================================================
@@ -735,7 +740,7 @@ def page_market(data, cross):
 
     section(
         "Market share",
-        "Participa??o por pot?ncia instalada e quantidade de empreendimentos",
+        "Participacao por potencia instalada e quantidade de empreendimentos",
     )
     share_tabs = st.tabs(["Estados", "Modalidades", "Distribuidoras"])
 
@@ -747,9 +752,9 @@ def page_market(data, cross):
             "participacao_potencia_percentual",
             height=620,
             limit=27,
-            title="Participa??o estadual na pot?ncia instalada (%)",
+            title="Participacao estadual na potencia instalada (%)",
         )
-        with st.expander("Dados completos ? estados"):
+        with st.expander("Dados completos - estados"):
             table(state_share, 520)
 
     with share_tabs[1]:
@@ -762,7 +767,7 @@ def page_market(data, cross):
             limit=20,
             title="Participa??o por modalidade (%)",
         )
-        with st.expander("Dados completos ? modalidades"):
+        with st.expander("Dados completos - modalidades"):
             table(modality_share, 520)
 
     with share_tabs[2]:
@@ -775,13 +780,13 @@ def page_market(data, cross):
             limit=30,
             title="Participa??o por distribuidora (%)",
         )
-        with st.expander("Dados completos ? distribuidoras"):
+        with st.expander("Dados completos - distribuidoras"):
             table(distributor_share, 600)
 
     if not state_profiles.empty:
         st.divider()
         section(
-            "Perfis estaduais e maturidade observ?vel",
+            "Perfis estaduais e maturidade observavel",
             "Amplitude territorial, intensidade de uso e estrutura competitiva",
         )
         profile_columns = [
@@ -805,20 +810,20 @@ def page_market(data, cross):
             rename={
                 "uf": "Estado",
                 "total_empreendimentos": "Empreendimentos",
-                "potencia_total_mw": "Pot?ncia (MW)",
-                "municipios_com_mmgd": "Munic?pios com MMGD",
-                "empreendimentos_por_municipio": "Empreendimentos / munic?pio",
-                "potencia_mw_por_municipio": "MW / munic?pio",
-                "potencia_media_kw": "M?dia por empreendimento (kW)",
-                "modalidade_lider": "Modalidade l?der",
-                "participacao_modalidade_lider_percentual": "Modalidade l?der (%)",
+                "potencia_total_mw": "Potencia (MW)",
+                "municipios_com_mmgd": "Municipios com MMGD",
+                "empreendimentos_por_municipio": "Empreendimentos / municipio",
+                "potencia_mw_por_municipio": "MW / municipio",
+                "potencia_media_kw": "Media por empreendimento (kW)",
+                "modalidade_lider": "Modalidade lider",
+                "participacao_modalidade_lider_percentual": "Modalidade lider (%)",
                 "hhi_distribuidoras": "HHI distribuidoras",
             },
         )
         st.caption(
-            "Esses indicadores descrevem a presen?a observada na base MMGD. "
-            "N?o representam penetra??o sobre o total de consumidores ou "
-            "munic?pios, pois a base n?o cont?m esses denominadores."
+            "Esses indicadores descrevem a presenca observada na base MMGD. "
+            "Nao representam penetra??o sobre o total de consumidores ou "
+            "municipios, pois a base n?o cont?m esses denominadores."
         )
 
     left, right = st.columns([1.25, .75], gap="large")
@@ -1041,6 +1046,128 @@ def page_consumption(data):
         table(classes, 480)
     with st.expander("Tabela de cruzamento por estado"):
         table(states_classes, 600)
+
+
+
+# ============================================================
+# PAGE: TEMPORAL INTELLIGENCE
+# ============================================================
+
+def page_temporal(report):
+    title_block(
+        "GRIDMIND / 05 ? EVOLUCAO TEMPORAL",
+        "Evolucao do mercado",
+        "Comparacao do estoque cadastral de geracao distribuida "
+        "entre capturas mensais integrais da base ANEEL.",
+    )
+
+    series = frame(report.get("serie", []))
+    if series.empty:
+        st.info(
+            "Ainda nao existem snapshots historicos. A primeira captura "
+            "sera o ponto inicial da serie temporal."
+        )
+        st.code("python scripts/snapshot_aneel.py")
+        st.caption(
+            "O historico comeca na primeira captura. O GridMind nao "
+            "reconstroi snapshots anteriores que nao foram armazenados."
+        )
+        return
+
+    latest = series.iloc[-1]
+    previous = series.iloc[-2] if len(series) > 1 else None
+
+    metric_row([
+        ("Empreendimentos", integer(latest["total_empreendimentos"]),
+         f'{integer(latest["variacao_empreendimentos"])} vs. snapshot anterior'
+         if previous is not None else "Primeiro snapshot"),
+        ("Potencia instalada", f'{number(latest["potencia_total_mw"], 2)} MW',
+         f'{number(latest["variacao_potencia_mw"], 2)} MW vs. anterior'
+         if previous is not None else "Primeiro snapshot"),
+        ("Snapshots", integer(report.get("quantidade_snapshots")), None),
+        ("Periodo", f'{report.get("primeiro_snapshot")} ? {report.get("ultimo_snapshot")}', None),
+    ])
+
+    st.divider()
+    section(
+        "Estoque cadastral",
+        "Evolucao do total de empreendimentos observados em cada captura.",
+    )
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=series["mes"],
+        y=series["total_empreendimentos"],
+        mode="lines+markers",
+        name="Empreendimentos",
+        line={"color": GREEN, "width": 3},
+        marker={"size": 8},
+    ))
+    base_figure(fig, 390)
+    fig.update_layout(
+        yaxis_title="Empreendimentos",
+        xaxis_title="Mes da captura",
+        hovermode="x unified",
+    )
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+
+    left, right = st.columns(2, gap="large")
+    with left:
+        section("Potencia instalada", "Estoque observado em MW")
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(
+            x=series["mes"],
+            y=series["potencia_total_mw"],
+            mode="lines+markers",
+            line={"color": CYAN, "width": 3},
+            marker={"size": 8},
+        ))
+        base_figure(fig, 350)
+        fig.update_layout(yaxis_title="MW", xaxis_title="Mes")
+        st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+
+    with right:
+        section("Variacao entre capturas", "Diferenca de potencia instalada (MW)")
+        changes = series.dropna(subset=["variacao_potencia_mw"])
+        if changes.empty:
+            st.info("A variacao sera exibida a partir do segundo snapshot.")
+        else:
+            fig = go.Figure()
+            fig.add_trace(go.Bar(
+                x=changes["mes"],
+                y=changes["variacao_potencia_mw"],
+                marker_color=CYAN,
+            ))
+            base_figure(fig, 350)
+            fig.update_layout(yaxis_title="Variacao (MW)", xaxis_title="Mes")
+            st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+
+    st.divider()
+    section("Historico completo", "Indicadores calculados sobre cada Parquet integral")
+    table(
+        series,
+        420,
+        rename={
+            "mes": "Mes",
+            "total_empreendimentos": "Empreendimentos",
+            "potencia_total_mw": "Potencia (MW)",
+            "estados": "Estados",
+            "municipios": "Municipios",
+            "distribuidoras": "Distribuidoras",
+            "variacao_empreendimentos": "Variacao de empreendimentos",
+            "variacao_potencia_mw": "Variacao de potencia (MW)",
+            "variacao_empreendimentos_percentual": "Variacao empreendimentos (%)",
+            "variacao_potencia_percentual": "Variacao potencia (%)",
+        },
+    )
+
+    with st.expander("Metodologia e limitacoes"):
+        st.write(report.get("metodologia", {}))
+        st.warning(
+            "A variacao representa a diferenca entre dois estoques "
+            "cadastrais. Nao equivale necessariamente a novas conexoes "
+            "do mes: revisoes, exclusoes e correcoes cadastrais tambem "
+            "podem alterar o estoque."
+        )
 
 
 # ============================================================
@@ -1284,6 +1411,7 @@ PAGES = [
     "Mercado",
     "Geração",
     "Consumo",
+    "Evolucao temporal",
     "Anomalias",
     "Qualidade",
 ]
@@ -1373,6 +1501,15 @@ with st.sidebar:
 
 if page == "Qualidade":
     page_quality(api)
+
+elif page == "Evolucao temporal":
+    try:
+        with st.spinner("Consultando snapshots historicos..."):
+            temporal = cached_temporal(API_URL)
+        page_temporal(temporal)
+    except GridMindAPIError as exc:
+        st.error("Falha ao carregar a serie temporal.")
+        st.code(str(exc))
 
 elif page == "Anomalias":
     page_outliers(API_URL, selected_filters)

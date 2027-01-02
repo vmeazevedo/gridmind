@@ -46,8 +46,8 @@ def get_market_intelligence(
     Market shares e perfis territoriais calculados sobre o universo filtrado.
 
     Os indicadores territoriais descrevem amplitude e intensidade observadas
-    na base MMGD. N?o representam penetra??o sobre o total de consumidores
-    ou munic?pios brasileiros, pois esses denominadores n?o existem nesta
+    na base MMGD. Nao representam penetra??o sobre o total de consumidores
+    ou municipios brasileiros, pois esses denominadores n?o existem nesta
     fonte cadastral.
     """
     with QueryEngine(source, filters=filters) as engine:
@@ -276,13 +276,13 @@ def get_market_intelligence(
             ),
             "maturidade": (
                 "Os perfis estaduais mostram amplitude territorial, "
-                "intensidade m?dia, diversidade de modalidades e "
-                "concentra??o. N?o s?o uma medida de penetra??o."
+                "intensidade media, diversidade de modalidades e "
+                "concentracao. N?o s?o uma medida de penetra??o."
             ),
             "crescimento": (
-                "N?o calculado: a base atual ? um retrato cadastral e n?o "
+                "Nao calculado: a base atual ? um retrato cadastral e n?o "
                 "cont?m uma data confi?vel de entrada em opera??o nem "
-                "hist?rico de snapshots."
+                "historico de snapshots."
             ),
         },
     }
