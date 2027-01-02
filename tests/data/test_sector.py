@@ -51,11 +51,15 @@ def test_ons_zero_months_and_catalog(client, tmp_path):
 def test_siga_only_operating_plants(client, tmp_path):
     path = tmp_path / "siga.csv"
     path.write_text(
-        "DatGeracaoConjuntoDados;SigUFPrincipal;DscFaseUsina;MdaPotenciaFiscalizadaKw\n"
-        "2025-05-10;SP;Operação;120,5\n2025-05-10;SP;Operação;80\n"
-        "2025-05-10;SP;Construção;180\n", encoding="utf-8"
+        "DatGeracaoConjuntoDados;SigUFPrincipal;DscFaseUsina;MdaPotenciaFiscalizadaKw;CodCEG\n"
+        "2025-05-10;SP;Operação;120,5;A\n2025-05-10;SP;Operação;120,5;A\n2025-05-10;SP;Operação;80;B\n"
+        "2025-05-10;SP;Construção;180;C\n", encoding="utf-8"
     )
     assert sector.ingest("aneel_siga", [path]) == 1
+    with path.open("a", encoding="utf-8") as output:
+        output.write("2025-05-10;SP;Operação;999;A\n")
+    with pytest.raises(ValueError, match="divergente"):
+        sector.ingest("aneel_siga", [path])
     item = client.get("/api/v1/sources/aneel_siga").json()["items"][0]
     assert item["period"] == "2025-05-10"
     assert item["value"] == 200.5

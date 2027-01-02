@@ -58,3 +58,11 @@ services:
     volumes:
       - ${GRIDMIND_DATA_DIR:-./data}:/app/data
       - ./logs:/app/logs
+
+  scheduler:
+    <<: *runtime
+    profiles: ["scheduler"]
+    restart: unless-stopped
+    command: ["python", "-m", "scripts.refresh_data", "--daily"]
+    volumes:
+      - ${GRIDMIND_DATA_DIR:-./data}:/app/data

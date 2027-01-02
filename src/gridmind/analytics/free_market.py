@@ -1,6 +1,7 @@
 """Monthly EPE indicators for the free and regulated electricity markets."""
 
 from datetime import date
+from math import isfinite
 
 import duckdb
 
@@ -12,8 +13,8 @@ from gridmind.quality.aneel import UF_REGION_CODES
 REGIONS = {1: "Centro-Oeste", 2: "Norte", 3: "Nordeste", 4: "Sul", 5: "Sudeste"}
 
 
-def read_market():
-    path = sector.PROCESSED / "epe_market.parquet"
+def read_market(path=None):
+    path = path or sector.PROCESSED / "epe_market.parquet"
     if not path.is_file():
         raise FileNotFoundError(path)
     with duckdb.connect() as db:
@@ -24,9 +25,10 @@ def read_market():
 
 
 def ratio(value, total):
-    if value is None or not total:
+    if value is None or total is None or total <= 0 or not isfinite(total):
         return None
-    return value / total
+    result = value / total
+    return result if isfinite(result) else None
 
 
 def difference(current, previous):
@@ -68,16 +70,28 @@ def compare(current, history):
 
 
 def growth(value, base):
-    return 100 * (value / base - 1) if value is not None and base else None
+    factor = ratio(value, base)
+    if factor is None:
+        return None
+    change = 100 * (factor - 1)
+    return change if isfinite(change) else None
 
 
 def market_report(uf: str = "BR", period: str | None = None, months: int = 24):
     records = read_market()
     history = {(row["period"], row["uf"]): indicators(row) for row in records}
+    if len(history) != len(records):
+        raise ValueError("Chave de mês e UF duplicada na EPE")
     periods = [row["period"] for row in records if row["uf"] == "BR"]
+    if not periods:
+        raise ValueError("Série nacional da EPE ausente")
     reference = date.fromisoformat(period + "-01") if period else periods[0]
-    if (reference, uf) not in history:
+    if reference not in periods or (reference, uf) not in history:
         raise ValueError("UF ou mês fora da cobertura da EPE")
+    if any((day, uf) not in history for day in periods) or any(
+        (reference, state) not in history for state in UF_REGION_CODES
+    ):
+        raise ValueError("Cobertura estadual incompleta na EPE")
     start = periods.index(reference)
     series = [compare(history[day, uf], history) for day in periods[start:start + months]]
     ranking = []
@@ -95,13 +109,14 @@ def market_report(uf: str = "BR", period: str | None = None, months: int = 24):
     }
 
 
-def market_quality():
-    records = read_market()
+def market_quality(path=None):
+    records = read_market(path)
     checks = {
         "missing": "Observações com campos ausentes",
         "balance": "Consumo livre + cativo difere do total em mais de 0,01 MWh",
         "fractional": "Contagens fracionárias de consumidores",
         "without_consumers": "Consumo positivo com zero consumidores no segmento",
+        "incomplete": "Somas estaduais sem cobertura completa para conferência",
         "state_sum": "Soma das UFs diverge do Brasil em mais de 0,01 na unidade de origem",
         "gaps": "Intervalos com meses ausentes",
     }
@@ -127,8 +142,14 @@ def market_quality():
             issues["without_consumers"].append(ref)
     for period, national in totals.items():
         for field in SHEETS.values():
-            values = [state[field] for state in by_month[period]]
-            if None not in values and abs(sum(values) - national[field]) > 0.01:
+            states = by_month.get(period, [])
+            if national[field] is None or len(states) != len(UF_REGION_CODES):
+                issues["incomplete"].append(f"{period:%m/%Y} · {field} (incompleto)")
+                continue
+            values = [state[field] for state in states]
+            if None in values:
+                issues["incomplete"].append(f"{period:%m/%Y} · {field}")
+            elif abs(sum(values) - national[field]) > 0.01:
                 issues["state_sum"].append(f"{period:%m/%Y} · {field}")
     dates = sorted(totals)
     for previous, current in zip(dates, dates[1:]):

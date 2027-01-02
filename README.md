@@ -41,6 +41,10 @@ As séries setoriais têm cargas independentes. Por exemplo, para habilitar **Me
 docker compose run --rm jobs scripts.ingest_sector epe_market
 ```
 
+## Atualização e qualidade dos dados
+
+Para atualizar as cinco fontes e conferir os totais antes de publicar, execute `docker compose run --rm jobs scripts.refresh_data`. O [checklist de dados](docs/release-dados.md) traz o resultado por fonte, o agendamento diário, a importação de CSVs oficiais da CCEE e os critérios de bloqueio.
+
 ## Desenvolvimento local
 
 Use Python 3.11 e uv. Na raiz do projeto, o primeiro comando instala as dependências registradas em [uv.lock](uv.lock). O último inicia a API, aguarda o health check e inicia o dashboard. Encerre os dois com `Ctrl+C`.

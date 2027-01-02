@@ -1,8 +1,9 @@
-﻿from pathlib import Path
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import duckdb
-import requests
+
+from gridmind.ingestion.http import fetch
 
 
 DATASET_ID = "relacao-de-empreendimentos-de-geracao-distribuida"
@@ -19,10 +20,7 @@ RAW_FILE = RAW_DIR / "aneel_mmgd.parquet"
 
 
 def get_dataset_metadata() -> dict:
-    response = requests.get(API_URL, timeout=30)
-    response.raise_for_status()
-
-    result = response.json()
+    result = fetch(API_URL, timeout=30)
 
     if not result.get("success"):
         raise RuntimeError("ANEEL API returned an unsuccessful response.")
@@ -30,9 +28,10 @@ def get_dataset_metadata() -> dict:
     return result["result"]
 
 
-def download_dataset(force: bool = False) -> Path:
-    if RAW_FILE.is_file() and not force:
-        return RAW_FILE
+def download_dataset(force: bool = False, *, destination: Path | None = None) -> Path:
+    target = destination or RAW_FILE
+    if target.is_file() and not force:
+        return target
 
     metadata = get_dataset_metadata()
 
@@ -48,20 +47,16 @@ def download_dataset(force: bool = False) -> Path:
     if resource is None:
         raise RuntimeError(f"Resource not found: {RESOURCE_NAME}")
 
-    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
 
-    with TemporaryDirectory(dir=RAW_DIR) as directory:
-        staged = Path(directory) / RAW_FILE.name
-        with requests.get(resource["url"], timeout=300, stream=True) as response:
-            response.raise_for_status()
-            with staged.open("wb") as output:
-                for chunk in response.iter_content(1024 * 1024):
-                    output.write(chunk)
+    with TemporaryDirectory(dir=target.parent) as directory:
+        staged = Path(directory) / target.name
+        fetch(resource["url"], timeout=300, destination=staged)
         if not validate_dataset(staged)["row_count"]:
             raise ValueError("Empty ANEEL dataset")
-        staged.replace(RAW_FILE)
+        staged.replace(target)
 
-    return RAW_FILE
+    return target
 
 
 def validate_dataset(file_path: Path = RAW_FILE) -> dict:

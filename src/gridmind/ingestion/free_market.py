@@ -45,9 +45,10 @@ def read_sheet(sheet):
     if totals[0] != "TOTAL POR UF":
         raise ValueError(f"Total nacional ausente em {sheet.title}")
 
+    state_rows = list(rows)
     columns = {}
     for index, raw in enumerate(totals[1:], 1):
-        if raw in (None, ""):
+        if raw in (None, "") and all(row[index] in (None, "") for row in state_rows):
             continue
         year = str(years[index])
         month = MONTHS.index(months[index]) + 1
@@ -57,7 +58,7 @@ def read_sheet(sheet):
         columns[period] = (index, "*" in year)
 
     values = {}
-    for row in [totals, *rows]:
+    for row in [totals, *state_rows]:
         name = unicodedata.normalize("NFD", str(row[0]).strip().upper())
         name = "".join(char for char in name if not unicodedata.combining(char))
         uf = "BR" if name == "TOTAL POR UF" else STATES[name]
@@ -88,9 +89,10 @@ def read_market(path: Path):
         yield (*key, *values, any(flags))
 
 
-def ingest_market(files: list[Path] | None = None) -> int:
-    sector.PROCESSED.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=sector.PROCESSED) as temp:
+def ingest_market(files: list[Path] | None = None, *, destination: Path | None = None) -> int:
+    processed = destination or sector.PROCESSED
+    processed.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=processed) as temp:
         directory = Path(temp)
         if files is None:
             files = sector.download_files("epe", directory)
@@ -112,5 +114,5 @@ def ingest_market(files: list[Path] | None = None) -> int:
                 COPY (SELECT *, ?::TIMESTAMPTZ AS imported_at FROM market ORDER BY period DESC, uf)
                 TO ? (FORMAT PARQUET)
             """, [datetime.now(timezone.utc), str(output)])
-        output.replace(sector.PROCESSED / output.name)
+        output.replace(processed / output.name)
         return len(records)

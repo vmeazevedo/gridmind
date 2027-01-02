@@ -9,8 +9,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import duckdb
-import requests
 from openpyxl import load_workbook
+
+from gridmind.ingestion.http import fetch
 
 
 PROCESSED = Path("data/processed")
@@ -54,32 +55,34 @@ SOURCES = {
 def download_files(source: str, directory: Path) -> list[Path]:
     urls = [SOURCES[source].download]
     if source == "ccee":
-        catalog = requests.get(
+        catalog = fetch(
             f"{CCEE_HOST}/api/3/action/package_show?id=pld_media_mensal", timeout=30
         )
-        catalog.raise_for_status()
         urls = [
-            resource["url"] for resource in catalog.json()["result"]["resources"]
+            resource["url"] for resource in catalog["result"]["resources"]
             if resource["format"].upper() == "CSV"
             and resource["name"].lower().startswith("pld_media_mensal_")
         ]
     paths = []
     for index, url in enumerate(urls):
         path = directory / f"{index}.{'xlsx' if source == 'epe' else 'csv'}"
-        with requests.get(url, stream=True, timeout=120) as response:
-            response.raise_for_status()
-            with path.open("wb") as output:
-                for block in response.iter_content(1024 * 256):
-                    output.write(block)
+        fetch(url, timeout=120, destination=path)
         paths.append(path)
     return paths
 
 
-def csv_rows(path: Path):
+def csv_rows(path: Path, required: set[str]):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         delimiter = ";" if ";" in stream.readline() else ","
         stream.seek(0)
-        yield from csv.DictReader(stream, delimiter=delimiter, strict=True)
+        reader = csv.DictReader(stream, delimiter=delimiter, strict=True)
+        fields = reader.fieldnames or []
+        if len(set(fields)) != len(fields) or not required.issubset(fields):
+            raise ValueError(f"Schema inválido em {path.name}, campos ausentes: {sorted(required - set(fields))}")
+        for row in reader:
+            if None in row or None in row.values():
+                raise ValueError(f"Linha incompleta ou com campos extras em {path.name}: {reader.line_num}")
+            yield row
 
 
 def number(raw: str) -> float:
@@ -90,26 +93,43 @@ def number(raw: str) -> float:
 
 
 def ccee_rows(path: Path):
-    for row in csv_rows(path):
+    for row in csv_rows(path, {"MES_REFERENCIA", "SUBMERCADO", "PLD_MEDIA_MES"}):
         period = datetime.strptime(row["MES_REFERENCIA"], "%Y%m").date()
         yield period, row["SUBMERCADO"].strip(), number(row["PLD_MEDIA_MES"]), False
 
 
 def ons_rows(path: Path):
-    for row in csv_rows(path):
+    for row in csv_rows(path, {"din_instante", "val_cargaenergiamwmed", "id_subsistema"}):
         period = date.fromisoformat(row["din_instante"]).replace(day=1)
         value = number(row["val_cargaenergiamwmed"])
         # The ONS file includes future months with zero load.
+        if value < 0:
+            raise ValueError(f"Carga negativa em {period}")
         if value != 0:
             yield period, row["id_subsistema"].strip(), value, False
 
 
 def siga_rows(path: Path):
     totals = defaultdict(float)
-    for row in csv_rows(path):
-        if row["DscFaseUsina"] == "Operação":
-            day = date.fromisoformat(row["DatGeracaoConjuntoDados"])
-            totals[day, row["SigUFPrincipal"].strip()] += number(row["MdaPotenciaFiscalizadaKw"])
+    plants = {}
+    fields = {"CodCEG", "DscFaseUsina", "DatGeracaoConjuntoDados", "SigUFPrincipal", "MdaPotenciaFiscalizadaKw"}
+    for row in csv_rows(path, fields):
+        if row["DscFaseUsina"].strip() != "Operação":
+            continue
+        day = date.fromisoformat(row["DatGeracaoConjuntoDados"])
+        code = row["CodCEG"].strip()
+        state = row["SigUFPrincipal"].strip()
+        power = number(row["MdaPotenciaFiscalizadaKw"])
+        if not code or not state or power < 0:
+            raise ValueError(f"Usina inválida em {path.name}")
+        # A plant can have several ownership rows with the same inspected capacity.
+        key = day, code
+        if key in plants:
+            if plants[key] != (state, power):
+                raise ValueError(f"UF ou potência divergente para {code} em {day}")
+            continue
+        plants[key] = state, power
+        totals[day, state] += power
     for (day, state), value in totals.items():
         yield day, state, round(value, 6), False
 
@@ -143,13 +163,16 @@ def epe_rows(path: Path):
 READERS = {"ons": ons_rows, "ccee": ccee_rows, "aneel_siga": siga_rows, "epe": epe_rows}
 
 
-def ingest(source: str, files: list[Path] | None = None) -> int:
+def ingest(source: str, files: list[Path] | None = None, *, destination: Path | None = None) -> int:
     reader = READERS[source]
-    PROCESSED.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=PROCESSED) as temp:
+    output = destination or PROCESSED
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output) as temp:
         directory = Path(temp)
         if files is None:
             files = download_files(source, directory)
+        if source == "aneel_siga" and len(files) != 1:
+            raise ValueError("Informe um único arquivo do SIGA por captura")
         records = []
         for path in files:
             rows = list(reader(path))
@@ -160,6 +183,10 @@ def ingest(source: str, files: list[Path] | None = None) -> int:
             raise ValueError(f"No resources found for {source}")
         if any(not label or not math.isfinite(value) for _, label, value, _ in records):
             raise ValueError(f"Invalid observation in {source}")
+        if source == "epe" and any(value < 0 for _, _, value, _ in records):
+            raise ValueError("Consumo negativo na EPE")
+        if source == "aneel_siga" and len({period for period, *_ in records}) != 1:
+            raise ValueError("Informe uma única data de referência do SIGA")
         parquet = directory / "series.parquet"
         with duckdb.connect() as db:
             db.execute("""
@@ -174,5 +201,5 @@ def ingest(source: str, files: list[Path] | None = None) -> int:
                       ORDER BY period DESC, category)
                 TO ? (FORMAT PARQUET)
             """, [datetime.now(timezone.utc), str(parquet)])
-        parquet.replace(PROCESSED / f"{source}.parquet")
+        parquet.replace(output / f"{source}.parquet")
         return len(records)

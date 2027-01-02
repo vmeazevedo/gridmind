@@ -1,6 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
+
+from gridmind.analytics.free_market import growth, ratio
 
 from gridmind.api.app import app
 from gridmind.ingestion import sector
@@ -88,5 +90,25 @@ def test_missing_values_quality_and_failed_replacement(client, tmp_path):
     checks = client.get("/api/v1/quality/free-market").json()["checks"]
     assert {item["rule"]: item["observed"] for item in checks} == {
         "missing": 1, "balance": 1, "fractional": 1,
-        "without_consumers": 1, "state_sum": 3, "gaps": 1,
+        "without_consumers": 1, "incomplete": 2, "state_sum": 3, "gaps": 1,
     }
+
+
+def test_missing_national_cell_and_invalid_denominators(client, tmp_path):
+    path = workbook_file(tmp_path)
+    book = load_workbook(path)
+    book["CONSUMO POR UF"]["D7"] = None
+    book.save(path)
+    ingest_market([path])
+    row = client.get("/api/v1/analytics/free-market").json()["series"][0]
+    assert row["consumo_total_mwh"] is None
+    assert row["participacao_livre_pct"] is None
+    checks = client.get("/api/v1/quality/free-market").json()["checks"]
+    by_rule = {check["rule"]: check["observed"] for check in checks}
+    assert by_rule["incomplete"] == 1
+    assert by_rule["state_sum"] == 0
+    for base in [0, None, -1, float("inf"), float("nan")]:
+        assert ratio(1, base) is None
+        assert growth(1, base) is None
+    assert growth(0, 12) == -100
+    assert ratio(0, 12) == 0

@@ -68,6 +68,8 @@ O serviço `jobs` é executado sob demanda. Use um escritor por vez para cada ba
 
 Os arquivos de entrada locais devem ficar sob a pasta de dados montada. Consulte os [exemplos por fonte](dados-e-api.md). O dashboard mantém parte das consultas em cache por até cinco minutos. Clique em **Atualizar dados** após uma carga. Se a primeira carga ocorreu com uma página aberta, recarregue o navegador para obter os novos filtros de MMGD.
 
+O [procedimento de release](release-dados.md) reúne a atualização com validação por fonte, a auditoria offline e o agendamento. Uma carga avulsa pode trocar o arquivo e invalidar o hash registrado na última atualização consolidada.
+
 ## Preservar o histórico local
 
 O Git ignora dados reais, manifestos, relatórios e logs. Antes de trocar de computador ou recriar o diretório de trabalho, faça uma cópia da pasta de dados. Para reproduzir uma referência, coloque o Parquet e o JSON de mesmo nome em `data/snapshots/aneel_mmgd/` e execute `docker compose run --rm jobs scripts.prepare_data --snapshot AAAA-MM`. O job confere o SHA-256 e substitui a base ativa após validar a captura.

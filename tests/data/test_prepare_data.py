@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, Mock
 
 import duckdb
 import pytest
+import requests
 
 from gridmind.ingestion import aneel
 from scripts import prepare_data
@@ -66,7 +67,7 @@ def test_interrupted_refresh_keeps_cached_raw(tmp_path, monkeypatch):
 
     response = MagicMock()
     response.__enter__.return_value.iter_content.side_effect = incomplete
-    monkeypatch.setattr(aneel.requests, "get", Mock(return_value=response))
+    monkeypatch.setattr(requests, "get", Mock(return_value=response))
     with pytest.raises(TimeoutError):
         aneel.download_dataset(force=True)
     assert path.read_bytes() == b"previous release"
