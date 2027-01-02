@@ -26,6 +26,8 @@ The first development milestone focuses on **Distributed Generation (MMGD)** in 
 - Analysis by generation modality, energy source, consumption class, and electricity distributor.
 - Cross-dimensional analysis, including state × modality, state × consumption class, and distributor × modality.
 - Market concentration indicators, including CR4, CR10, and HHI.
+- Market shares by installed capacity and project count for states, modalities, and distributors.
+- State market profiles combining territorial breadth, average project size, leading modality, and distributor concentration.
 - Statistical power outlier detection using a stratified log-IQR methodology.
 - Centralized DuckDB query connection management.
 - Dataset quality assessment with 19 validation checks and JSON reporting.
@@ -63,6 +65,7 @@ The API is built with FastAPI and exposes the following endpoints:
 | GET | `/api/v1/analytics/states/consumption-classes` | State and consumption class |
 | GET | `/api/v1/analytics/distributors/modalities` | Distributor and modality |
 | GET | `/api/v1/analytics/market-concentration` | Distributor market concentration |
+| GET | `/api/v1/analytics/market-intelligence` | Market shares and state market profiles |
 | GET | `/api/v1/analytics/power-outliers` | Statistical power outlier analysis |
 | GET | `/api/v1/quality` | Dataset quality assessment |
 
@@ -82,6 +85,13 @@ Selections within the same dimension use OR logic; different dimensions are comb
 ```
 
 The filter options endpoint returns the available values from the current dataset. Dataset quality assessment intentionally runs against the full dataset and is not affected by analytics filters.
+
+
+The market intelligence endpoint returns market shares by installed capacity and project count for states, modalities, and distributors. It also provides state profiles with territorial breadth, average project size, leading modality, and distributor concentration.
+
+State profiles describe observed MMGD activity in the dataset. They are not penetration rates because the source does not provide the total number of consumers or municipalities as denominators.
+
+Growth rates are intentionally not estimated from cadastral update dates. Reliable temporal analysis requires historical snapshots, which are part of the time-series milestone.
 
 The outlier endpoint also accepts:
 

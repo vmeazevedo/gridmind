@@ -90,5 +90,10 @@ class AnalyticsService:
 
         return aneel.get_power_outlier_analysis(**kwargs)
 
+    def get_market_intelligence(self, filters=None):
+        from gridmind.analytics.market import get_market_intelligence
+
+        return self._delegate(get_market_intelligence, filters)
+
     def get_filter_options(self):
         return aneel.get_filter_options(self.source)

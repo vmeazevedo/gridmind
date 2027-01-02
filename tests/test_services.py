@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 import pytest
 
@@ -142,3 +142,25 @@ def test_quality_service_delegates_report_export(
 
     assert result == expected
     assert calls == [(report, destination)]
+
+
+def test_analytics_service_exposes_market_intelligence(
+    monkeypatch,
+    tmp_path,
+):
+    from gridmind.analytics import market
+
+    source = tmp_path / "custom.parquet"
+    expected = {"market_shares": {}, "state_profiles": []}
+    calls = []
+
+    def fake_function(received_source):
+        calls.append(received_source)
+        return expected
+
+    monkeypatch.setattr(market, "get_market_intelligence", fake_function)
+
+    service = AnalyticsService(source)
+
+    assert service.get_market_intelligence() == expected
+    assert calls == [source]

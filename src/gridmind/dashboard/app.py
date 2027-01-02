@@ -270,6 +270,7 @@ def cached_common_data(base_url, filters):
         "sources": api.energy_sources(filters),
         "distributors": api.distributors(filters),
         "concentration": api.market_concentration(filters),
+        "market_intelligence": api.market_intelligence(filters),
     }
 
 
@@ -719,6 +720,9 @@ def page_market(data, cross):
     concentration = data["concentration"]
     distributors = frame(data["distributors"])
     ranking = frame(concentration.get("ranking", []))
+    intelligence = data.get("market_intelligence", {})
+    shares = intelligence.get("market_shares", {})
+    state_profiles = frame(intelligence.get("state_profiles", []))
 
     metric_row([
         ("Distribuidoras", integer(concentration.get("total_distribuidoras")), None),
@@ -728,6 +732,94 @@ def page_market(data, cross):
     ])
 
     st.divider()
+
+    section(
+        "Market share",
+        "Participa??o por pot?ncia instalada e quantidade de empreendimentos",
+    )
+    share_tabs = st.tabs(["Estados", "Modalidades", "Distribuidoras"])
+
+    with share_tabs[0]:
+        state_share = frame(shares.get("estados", []))
+        bar_chart(
+            state_share,
+            "nome",
+            "participacao_potencia_percentual",
+            height=620,
+            limit=27,
+            title="Participa??o estadual na pot?ncia instalada (%)",
+        )
+        with st.expander("Dados completos ? estados"):
+            table(state_share, 520)
+
+    with share_tabs[1]:
+        modality_share = frame(shares.get("modalidades", []))
+        bar_chart(
+            modality_share,
+            "nome",
+            "participacao_potencia_percentual",
+            height=480,
+            limit=20,
+            title="Participa??o por modalidade (%)",
+        )
+        with st.expander("Dados completos ? modalidades"):
+            table(modality_share, 520)
+
+    with share_tabs[2]:
+        distributor_share = frame(shares.get("distribuidoras", []))
+        bar_chart(
+            distributor_share,
+            "nome",
+            "participacao_potencia_percentual",
+            height=720,
+            limit=30,
+            title="Participa??o por distribuidora (%)",
+        )
+        with st.expander("Dados completos ? distribuidoras"):
+            table(distributor_share, 600)
+
+    if not state_profiles.empty:
+        st.divider()
+        section(
+            "Perfis estaduais e maturidade observ?vel",
+            "Amplitude territorial, intensidade de uso e estrutura competitiva",
+        )
+        profile_columns = [
+            "uf",
+            "total_empreendimentos",
+            "potencia_total_mw",
+            "municipios_com_mmgd",
+            "empreendimentos_por_municipio",
+            "potencia_mw_por_municipio",
+            "potencia_media_kw",
+            "modalidade_lider",
+            "participacao_modalidade_lider_percentual",
+            "hhi_distribuidoras",
+        ]
+        profile_view = state_profiles[
+            [column for column in profile_columns if column in state_profiles]
+        ]
+        table(
+            profile_view,
+            620,
+            rename={
+                "uf": "Estado",
+                "total_empreendimentos": "Empreendimentos",
+                "potencia_total_mw": "Pot?ncia (MW)",
+                "municipios_com_mmgd": "Munic?pios com MMGD",
+                "empreendimentos_por_municipio": "Empreendimentos / munic?pio",
+                "potencia_mw_por_municipio": "MW / munic?pio",
+                "potencia_media_kw": "M?dia por empreendimento (kW)",
+                "modalidade_lider": "Modalidade l?der",
+                "participacao_modalidade_lider_percentual": "Modalidade l?der (%)",
+                "hhi_distribuidoras": "HHI distribuidoras",
+            },
+        )
+        st.caption(
+            "Esses indicadores descrevem a presen?a observada na base MMGD. "
+            "N?o representam penetra??o sobre o total de consumidores ou "
+            "munic?pios, pois a base n?o cont?m esses denominadores."
+        )
 
     left, right = st.columns([1.25, .75], gap="large")
 

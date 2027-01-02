@@ -1,4 +1,4 @@
-﻿from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient
 
 from gridmind.api.app import app
 from gridmind.api.routes.analytics import get_analytics_service
@@ -11,6 +11,13 @@ client = TestClient(app)
 class FakeAnalyticsService:
     def get_national_summary(self):
         return {"records": 100, "states": 27}
+
+    def get_market_intelligence(self):
+        return {
+            "universo": {"total_empreendimentos": 10},
+            "market_shares": {},
+            "state_profiles": [],
+        }
 
     def get_power_outlier_analysis(
         self,
@@ -116,3 +123,17 @@ def test_missing_dataset_returns_service_unavailable():
     assert response.json() == {
         "detail": "GridMind dataset is unavailable."
     }
+
+
+def test_market_intelligence_endpoint():
+    app.dependency_overrides[get_analytics_service] = (
+        lambda: FakeAnalyticsService()
+    )
+
+    try:
+        response = client.get("/api/v1/analytics/market-intelligence")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert response.json()["universo"]["total_empreendimentos"] == 10

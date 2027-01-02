@@ -136,6 +136,14 @@ def summary_by_distributor_and_modality(
     )
 
 
+@router.get("/market-intelligence")
+def market_intelligence(
+    filters: dict = Depends(get_analytics_filters),
+    service: AnalyticsService = Depends(get_analytics_service),
+):
+    return execute_analytics(service.get_market_intelligence, filters)
+
+
 @router.get("/market-concentration")
 def market_concentration(
     filters: dict = Depends(get_analytics_filters),

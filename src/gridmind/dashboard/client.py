@@ -65,7 +65,16 @@ class GridMindAPIClient:
         return self.get("/api/v1/analytics/distributors", self.filter_params(filters))
 
     def market_concentration(self, filters=None):
-        return self.get("/api/v1/analytics/market-concentration", self.filter_params(filters))
+        return self.get(
+            "/api/v1/analytics/market-concentration",
+            self.filter_params(filters),
+        )
+
+    def market_intelligence(self, filters=None):
+        return self.get(
+            "/api/v1/analytics/market-intelligence",
+            self.filter_params(filters),
+        )
 
     def quality(self):
         return self.get("/api/v1/quality")
