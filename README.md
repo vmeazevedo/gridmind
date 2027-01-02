@@ -49,6 +49,41 @@ Monthly dates use the first of the reference month. The EPE total already includ
 the individual classes. Each series has its own coverage and units. Open Energy
 is planned for a future phase subject to API availability and explicit consent.
 
+## Free-market analytics
+
+The **Mercado livre** page uses the [EPE monthly consumption workbook](https://www.epe.gov.br/pt/publicacoes-dados-abertos/publicacoes/consumo-de-energia-eletrica).
+Refresh the five state-level sheets from the project root with either command.
+
+```powershell
+python scripts/ingest_sector.py epe_market
+python scripts/ingest_sector.py epe_market --files data/raw/consumo_epe.xlsx
+```
+
+The `all` batch includes this import. The importer writes
+`data/processed/epe_market.parquet` using the national row and 27 individual
+states for each month. Asterisks in the workbook mark preliminary periods.
+Coverage can lag the national class series. The dashboard defaults to the latest
+month shared by all five sheets. Select Brazil or a UF, a reference month and a
+history length. The regional selector narrows the state comparison.
+
+- `GET /api/v1/analytics/free-market?uf=SP&period=2025-01&months=24` returns a
+  monthly series and a comparison of all UFs for that month. Defaults are
+  `BR`, the latest month and 24 observations (range 1–120).
+- Free-market consumption share uses the published consumption total. Consumer
+  share uses free consumers divided by free plus captive consumers. Average
+  consumption is monthly MWh per consumer in the same segment.
+- Net changes measure the difference in consumer stocks against the preceding
+  month or the same month one year earlier. Individual migrations cannot be
+  inferred from the net change. Consumption growth uses the prior year's month
+  as the percentage base. The annual change in share uses percentage points.
+  Missing inputs and zero denominators produce null indicators.
+- `GET /api/v1/quality/free-market` checks missing values, energy balance,
+  fractional counts, consumption with zero customers, state sums against
+  published national values and gaps in the calendar. The **Qualidade** page
+  lists counts and examples. The importer preserves missing cells and rejects
+  duplicate keys, negative or non-finite figures and inconsistent sheet coverage
+  before replacing the previous dataset.
+
 ## API
 
 Use `GET /api/v1/sources` for the catalog, units and local availability.

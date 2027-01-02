@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from gridmind.analytics.free_market import market_report
 from gridmind.services import AnalyticsService
 from gridmind.api.dependencies import execute_service
 
@@ -32,6 +33,19 @@ router = APIRouter(
     prefix="/api/v1/analytics",
     tags=["Analytics"],
 )
+
+
+@router.get("/free-market")
+def free_market(
+    uf: str = Query("BR", pattern="^[A-Z]{2}$"),
+    period: str | None = Query(None, pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$"),
+    months: int = Query(24, ge=1, le=120),
+):
+    """EPE consumption, consumer stock and monthly comparisons by UF or Brazil."""
+    try:
+        return execute_service(lambda: market_report(uf, period, months))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.get("/filters")

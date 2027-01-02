@@ -36,8 +36,9 @@ PAGES = {
     "Geografia": ("05", "Inteligência geográfica", "Distribuição territorial da geração distribuída no Brasil."),
     "Evolução temporal": ("06", "Evolução do mercado", "Comparação entre snapshots mensais efetivamente armazenados."),
     "Anomalias": ("07", "Diagnóstico estatístico", "Identificação de valores extremos por modalidade e porte."),
-    "Qualidade": ("08", "Governança de dados", "Validação independente da base integral da ANEEL."),
+    "Qualidade": ("08", "Governança de dados", "Avaliação das séries da EPE e da base integral de MMGD da ANEEL."),
     "Fontes públicas": ("09", "Indicadores do setor", "Cada fonte usa seu próprio período e recorte. Os filtros de MMGD não se aplicam aqui."),
+    "Mercado livre": ("10", "Abertura do mercado de energia", "EPE · Consumo e consumidores por ambiente de contratação. Use os filtros desta página."),
 }
 
 api = GridMindAPIClient(API_URL)
@@ -442,6 +443,131 @@ def render_sources() -> None:
                 table(rows, pagination=12)
 
 
+def render_free_market(selection: dict, refresh: Callable) -> None:
+    try:
+        report = api.free_market(**selection)
+    except GridMindAPIError as exc:
+        ui.label(str(exc)).classes("gm-muted")
+        ui.label("Para importar a série da EPE, execute na raiz do projeto e atualize o painel.")
+        ui.code("python scripts/ingest_sector.py epe_market")
+        return
+
+    def select(key, value):
+        selection[key] = value
+        refresh()
+
+    current = report["series"][0]
+    states = report["states"]
+    areas = {"BR": "Brasil", **{uf: uf for uf in sorted(row["uf"] for row in states)}}
+    periods = {p: f"{p[5:]}/{p[:4]}" for p in report["periods"]}
+    period = current["period"][:7]
+    with ui.row().classes("items-center w-full gap-4"):
+        ui.select(areas, label="Território", value=selection["uf"],
+                  on_change=lambda e: select("uf", e.value)).classes("w-36")
+        ui.select(periods, label="Referência", value=period,
+                  on_change=lambda e: select("period", e.value)).classes("w-44")
+        ui.select([12, 24, 36, 60, 120], label="Meses", value=selection["months"],
+                  on_change=lambda e: select("months", e.value)).classes("w-28")
+        ui.link("EPE · Planilha oficial", report["source"], new_tab=True).classes("text-sm")
+        if current["provisional"]:
+            ui.badge("Referência preliminar", color="orange").props("outline")
+
+    def measure(key, unit):
+        value = current[key]
+        return f"{fmt(value, 2)} {unit}" if value is not None else "—"
+
+    def count(key):
+        value = current[key]
+        return fmt(value, 2 if value and value % 1 else 0)
+
+    metric_grid([
+        ("Consumo livre", measure("consumo_livre_mwh", "MWh"), areas[selection["uf"]]),
+        ("Participação no consumo", measure("participacao_livre_pct", "%"), "Livre / total da rede"),
+        ("Consumidores livres", count("consumidores_livres"), "Estoque no mês"),
+        ("Saldo mensal de livres", count("saldo_livres_mes"), "Variação líquida do estoque"),
+        ("Variação do consumo livre", measure("variacao_consumo_livre_ano_pct", "%"), "Frente ao mesmo mês do ano anterior"),
+        ("Variação da participação", measure("variacao_participacao_ano_pp", "p.p."), "Em 12 meses"),
+        ("Saldo anual de livres", count("saldo_livres_ano"), "Em 12 meses"),
+        ("Consumo médio livre", measure("mwh_por_consumidor_livre", "MWh"), "Por consumidor no mês"),
+    ])
+    ui.label("O saldo inclui entradas e saídas. A EPE informa o estoque de consumidores, sem identificar cada migração.").classes("gm-muted text-xs")
+    with ui.expansion("Comparar mercado livre e cativo", icon="compare_arrows").classes("w-full"):
+        table([
+            {"Ambiente": name, "Consumo (MWh)": current[f"consumo_{segment}_mwh"],
+             "Consumidores": current[f"consumidores_{segment}s"],
+             "MWh por consumidor": current[f"mwh_por_consumidor_{segment}"]}
+            for name, segment in [("Livre", "livre"), ("Cativo", "cativo")]
+        ])
+        ui.label(f'Participação dos livres no total de consumidores · {measure("participacao_consumidores_livres_pct", "%")}')
+    if any(current[key] is None for key in ("consumo_livre_mwh", "consumidores_livres")):
+        ui.label("A EPE não publicou todos os valores para este recorte.").style(f"color:{AMBER}")
+
+    series = as_frame(report["series"]).sort_values("period")
+    timeline = series.set_index(pd.to_datetime(series["period"])).asfreq("MS")
+    with ui.grid(columns=2).classes("w-full gap-4"):
+        for title, field, unit in [
+            ("Participação do mercado livre no consumo", "participacao_livre_pct", "%"),
+            ("Consumidores livres", "consumidores_livres", "Consumidores"),
+        ]:
+            with panel(title, areas[selection["uf"]]):
+                figure = go.Figure(go.Scatter(
+                    x=timeline.index, y=timeline[field], mode="lines+markers",
+                    line={"color": GREEN}, connectgaps=False,
+                    hovertemplate="%{x|%m/%Y}<br>%{y:,.2f}<extra></extra>",
+                ))
+                figure.update_layout(template="plotly_dark", paper_bgcolor=BG, plot_bgcolor=BG,
+                                     separators=",.", yaxis_tickformat=",.2f" if unit == "%" else ",.0f",
+                                     yaxis_title=unit, height=330, margin={"l": 10, "r": 15, "t": 20, "b": 30})
+                ui.plotly(figure).classes("w-full")
+    with panel("Comparativo das 27 UFs", f"Participação do mercado livre · {periods[period]}"):
+        ranking = as_frame(states)
+        regions = ["Todas", *sorted(ranking["regiao"].unique())]
+
+        @ui.refreshable
+        def show_states(region):
+            view = ranking if region == "Todas" else ranking[ranking["regiao"] == region]
+            labels = {
+                "uf": "UF", "regiao": "Região", "participacao_livre_pct": "Livre (%)",
+                "variacao_participacao_ano_pp": "Δ anual (p.p.)", "consumo_livre_mwh": "Livre (MWh)",
+                "consumidores_livres": "Consumidores livres", "saldo_livres_mes": "Saldo mensal",
+            }
+            table(view[list(labels)].rename(columns=labels), pagination=10)
+
+        ui.select(regions, label="Região", value="Todas",
+                  on_change=lambda e: show_states.refresh(e.value)).classes("w-48")
+        show_states("Todas")
+    with ui.expansion("Série mensal · mercados livre e cativo").classes("w-full"):
+        labels = {
+            "period": "Referência", "provisional": "Preliminar",
+            "consumo_livre_mwh": "Livre (MWh)", "consumo_cativo_mwh": "Cativo (MWh)",
+            "consumo_total_mwh": "Total (MWh)", "participacao_livre_pct": "Livre (%)",
+            "consumidores_livres": "Consumidores livres", "consumidores_cativos": "Consumidores cativos",
+            "participacao_consumidores_livres_pct": "Consumidores livres (%)",
+            "saldo_livres_mes": "Saldo mensal", "saldo_livres_ano": "Saldo anual",
+            "variacao_participacao_ano_pp": "Δ anual (p.p.)",
+            "variacao_consumo_livre_ano_pct": "Variação anual do consumo livre (%)",
+            "mwh_por_consumidor_livre": "MWh por consumidor livre",
+            "mwh_por_consumidor_cativo": "MWh por consumidor cativo",
+        }
+        monthly = series[list(labels)].rename(columns=labels)
+        monthly["Preliminar"] = monthly["Preliminar"].map({True: "Sim", False: "Não"})
+        table(monthly.iloc[::-1], limit=120, pagination=12)
+
+
+def render_market_quality() -> None:
+    with panel("Qualidade · Mercado livre e cativo", "EPE · Série completa do Brasil e das UFs"):
+        try:
+            report = api.market_quality()
+        except GridMindAPIError as exc:
+            ui.label(str(exc)).classes("gm-muted")
+            ui.code("python scripts/ingest_sector.py epe_market")
+            return
+        ui.label(f'{fmt(report["records"])} registros · {report["periods"]} meses')
+        table([{"Regra": item["description"], "Ocorrências": item["observed"],
+                "Exemplos": ", ".join(item["examples"])} for item in report["checks"]])
+        ui.label("Campos vazios permanecem ausentes. As contagens fracionárias seguem a publicação da EPE.").classes("gm-muted text-xs")
+
+
 def build_dashboard() -> None:
     try:
         health = api.health()
@@ -465,6 +591,7 @@ def build_dashboard() -> None:
     state = {"page": initial_page, "filters": {"ufs": [], "modalidades": [], "classes_consumo": [], "distribuidoras": []},
              "min_group": 30, "threshold": 4000.0}
 
+    market_selection = {"uf": "BR", "period": None, "months": 24}
     filter_controls = {}
 
     ui.add_head_html("""
@@ -556,11 +683,14 @@ def build_dashboard() -> None:
             ui.label("DADOS PÚBLICOS · BRASIL").classes("gm-muted text-xs")
         ui.separator()
         try:
-            if page == "Fontes públicas":
+            if page == "Mercado livre":
+                render_free_market(market_selection, render_content.refresh)
+            elif page == "Fontes públicas":
                 render_sources()
             elif page == "Qualidade":
+                render_market_quality()
                 with ui.row().classes("items-center"):
-                    ui.button("Executar avaliação completa", icon="fact_check",
+                    ui.button("Avaliar MMGD · ANEEL", icon="fact_check",
                               on_click=lambda: run_quality()).props("color=positive no-caps")
                     ui.label("A avaliação considera a base integral, sem filtros.").classes("gm-muted text-xs")
                 if state.get("quality_report"):

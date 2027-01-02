@@ -52,6 +52,14 @@ class GridMindAPIClient:
     def indicators(self, source: str):
         return self.get(f"/api/v1/sources/{source}")
 
+    def free_market(self, uf="BR", period=None, months=24):
+        return self.get("/api/v1/analytics/free-market", {
+            "uf": uf, "period": period, "months": months,
+        })
+
+    def market_quality(self):
+        return self.get("/api/v1/quality/free-market")
+
     def filter_options(self):
         return self.get("/api/v1/analytics/filters")
 
