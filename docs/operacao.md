@@ -96,6 +96,16 @@ O Git ignora dados reais, manifestos, relatórios e logs. Antes de trocar de com
 
 ## Execução sem Docker
 
+Se o Compose já estiver ativo, `python -m scripts.run_local` reconhece os dois serviços saudáveis e imprime os links. Para testar o código Python em paralelo, use outra dupla de portas na sessão do PowerShell com a venv ativa.
+
+```powershell
+$env:GRIDMIND_API_PORT = "8001"
+$env:GRIDMIND_DASHBOARD_PORT = "8502"
+python -m scripts.run_local
+```
+
+Abra [o painel local](http://127.0.0.1:8502) e encerre os processos desse terminal com `Ctrl+C`. As variáveis de porta também afetam o Compose nesse terminal. Para voltar aos padrões, execute `Remove-Item Env:GRIDMIND_API_PORT, Env:GRIDMIND_DASHBOARD_PORT`.
+
 Na raiz do repositório, use os comandos de [desenvolvimento local](../README.md#desenvolvimento-local). Com o ambiente ativo, substitua `docker compose run --rm jobs` por `python -m` seguido do módulo, por exemplo `python -m scripts.ingest_sector ons`. Para executar separadamente:
 
 ```powershell

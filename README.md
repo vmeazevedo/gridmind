@@ -53,6 +53,8 @@ uv run --no-sync python -m scripts.run_local
 
 Se o ambiente virtual já estiver ativo e atualizado, use `python -m scripts.run_local`. Para executar a suíte, use `uv run --no-sync python -m pytest -q`.
 
+Quando o GridMind já está ativo nas duas portas, o comando mostra os links e encerra. Para trocar do Docker para o código local, execute `docker compose stop` e depois `python -m scripts.run_local`. Para usar os dois ao mesmo tempo, [escolha outras portas no PowerShell](docs/operacao.md#execução-sem-docker).
+
 ## Estrutura do repositório
 
 | Caminho | Conteúdo |
