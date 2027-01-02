@@ -299,7 +299,7 @@ def render_geography(filters: dict[str, list[str]]) -> None:
     metric_grid([
         ("Estados", fmt(report.get("total_estados")), None),
         ("Municípios com MMGD", fmt(report.get("total_municipios_com_mmgd")), None),
-        ("Potência instalada", f'{fmt(report.get("potencia_total_mw'), 2)} MW', None),
+        ("Potência instalada", f'{fmt(report.get('potencia_total_mw'), 2)} MW', None),
         ("Municípios no ranking", str(len(as_frame(municipalities))), None),
     ])
     geo = states.dropna(subset=["latitude", "longitude"]) if not states.empty and {"latitude", "longitude"}.issubset(states.columns) else pd.DataFrame()
@@ -434,7 +434,7 @@ def build_dashboard() -> None:
         with ui.row().classes("items-center gap-2"):
             ui.label("ANEEL · MMGD").classes("text-xs gm-muted")
             ui.badge("API ONLINE", color="positive").props("outline")
-            ui.button(icon="refresh", on_click=lambda: (_cache.clear(), content.refresh())).props("flat round dense").tooltip("Atualizar dados")
+            ui.button(icon="refresh", on_click=lambda: (_cache.clear(), render_content.refresh())).props("flat round dense").tooltip("Atualizar dados")
 
     with ui.left_drawer(value=True).classes("q-pa-md"):
         ui.label("WORKSPACE").classes("gm-muted text-xs tracking-widest q-mb-sm")
@@ -538,7 +538,6 @@ def build_dashboard() -> None:
         _cache.pop("outliers:" + repr({**params(state["filters"]), "min_group_size": state["min_group"], "extreme_threshold_kw": state["threshold"]}), None)
         content.refresh()
 
-    content.clear()
     with content:
         render_content()
 
