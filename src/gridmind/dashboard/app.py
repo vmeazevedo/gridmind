@@ -429,6 +429,20 @@ def build_dashboard() -> None:
     </style>
     """)
 
+    def set_filter(key: str, value: list[str]) -> None:
+        state["filters"][key] = value or []
+        render_content.refresh()
+
+    def clear_filters() -> None:
+        state["filters"] = {"ufs": [], "modalidades": [], "classes_consumo": [], "distribuidoras": []}
+        for control in filter_controls.values():
+            control.set_value([])
+        render_content.refresh()
+
+    def change_page(page: str) -> None:
+        state["page"] = page
+        render_content.refresh()
+
     with ui.header().classes("items-center justify-between px-6"):
         with ui.row().classes("items-center gap-3"):
             ui.label("⚡ GRIDMIND").classes("gm-brand")
@@ -464,20 +478,6 @@ def build_dashboard() -> None:
 
     with ui.column().classes("w-full max-w-[1680px] mx-auto px-6 py-7 gap-5"):
         content = ui.column().classes("w-full gap-5")
-
-    def set_filter(key: str, value: list[str]) -> None:
-        state["filters"][key] = value or []
-        render_content.refresh()
-
-    def clear_filters() -> None:
-        state["filters"] = {"ufs": [], "modalidades": [], "classes_consumo": [], "distribuidoras": []}
-        for control in filter_controls.values():
-            control.set_value([])
-        render_content.refresh()
-
-    def change_page(page: str) -> None:
-        state["page"] = page
-        render_content.refresh()
 
     @ui.refreshable
     def render_content() -> None:
