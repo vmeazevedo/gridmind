@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import os
+import secrets
 import time
 from typing import Any, Callable
 
 import pandas as pd
 import plotly.graph_objects as go
-from nicegui import ui
+from fastapi import HTTPException
+from nicegui import app, ui
 
 from gridmind.dashboard.client import GridMindAPIClient, GridMindAPIError
 
@@ -15,6 +17,7 @@ API_URL = os.getenv("GRIDMIND_API_URL", "http://127.0.0.1:8000").rstrip("/")
 HOST = os.getenv("GRIDMIND_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.getenv("GRIDMIND_DASHBOARD_PORT", "8501"))
 CACHE_TTL = 300
+JOB_COMMAND = os.getenv("GRIDMIND_JOB_COMMAND", "python -m")
 
 BG = "#090d0b"
 SURFACE = "#111915"
@@ -358,7 +361,7 @@ def render_temporal() -> None:
     series = as_frame(report.get("serie", []))
     if series.empty:
         ui.label("Ainda não existem snapshots históricos. A série começa na primeira captura efetivamente armazenada.").classes("gm-muted")
-        ui.code("python scripts/snapshot_aneel.py")
+        ui.code(f"{JOB_COMMAND} scripts.snapshot_aneel")
         return
     with panel("Evolução histórica", "Estoque observado nos snapshots mensais armazenados"):
         chart_frame(series, "mes", "potencia_total_mw", height=520)
@@ -417,7 +420,7 @@ def render_sources() -> None:
             ui.link("Consultar publicação oficial", source["page"], new_tab=True).classes("text-xs")
             if not source["available"]:
                 ui.label("Aguardando importação").classes("gm-muted")
-                ui.code(f"python scripts/ingest_sector.py {key}")
+                ui.code(f"{JOB_COMMAND} scripts.ingest_sector {key}")
                 continue
             frame = as_frame(api.indicators(key))
             ui.label(f'Importado em {frame.iloc[0]["imported_at"]}').classes("gm-muted text-xs")
@@ -449,7 +452,7 @@ def render_free_market(selection: dict, refresh: Callable) -> None:
     except GridMindAPIError as exc:
         ui.label(str(exc)).classes("gm-muted")
         ui.label("Para importar a série da EPE, execute na raiz do projeto e atualize o painel.")
-        ui.code("python scripts/ingest_sector.py epe_market")
+        ui.code(f"{JOB_COMMAND} scripts.ingest_sector epe_market")
         return
 
     def select(key, value):
@@ -560,7 +563,7 @@ def render_market_quality() -> None:
             report = api.market_quality()
         except GridMindAPIError as exc:
             ui.label(str(exc)).classes("gm-muted")
-            ui.code("python scripts/ingest_sector.py epe_market")
+            ui.code(f"{JOB_COMMAND} scripts.ingest_sector epe_market")
             return
         ui.label(f'{fmt(report["records"])} registros · {report["periods"]} meses')
         table([{"Regra": item["description"], "Ocorrências": item["observed"],
@@ -740,6 +743,17 @@ def build_dashboard() -> None:
         render_content()
 
 
+@app.get("/health")
+def dashboard_health():
+    """Check the API from the dashboard without creating a UI session."""
+    try:
+        if api.health().get("status") == "ok":
+            return {"status": "ok", "service": "gridmind-dashboard"}
+    except GridMindAPIError:
+        pass
+    raise HTTPException(status_code=503, detail="API indisponível")
+
+
 @ui.page("/")
 def index() -> None:
     build_dashboard()
@@ -747,7 +761,8 @@ def index() -> None:
 
 def main() -> None:
     ui.run(title="GridMind | Energy Intelligence", favicon="⚡", host=HOST, port=PORT,
-           dark=True, reload=False, show=False, storage_secret=os.getenv("GRIDMIND_STORAGE_SECRET", "gridmind-local-dashboard"))
+           dark=True, reload=False, show=False,
+           storage_secret=os.getenv("GRIDMIND_STORAGE_SECRET") or secrets.token_urlsafe(32))
 
 
 if __name__ in {"__main__", "__mp_main__"}:

@@ -1,0 +1,60 @@
+name: gridmind
+
+x-runtime: &runtime
+  image: gridmind:${GRIDMIND_TAG:-local}
+  pull_policy: never
+  user: "${GRIDMIND_UID:-1000}:${GRIDMIND_GID:-1000}"
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 15s
+
+services:
+  api:
+    <<: *runtime
+    build: .
+    restart: unless-stopped
+    volumes:
+      - ${GRIDMIND_DATA_DIR:-./data}:/app/data:ro
+    ports:
+      - "${GRIDMIND_BIND_ADDRESS:-127.0.0.1}:${GRIDMIND_API_PORT:-8000}:8000"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+
+  dashboard:
+    <<: *runtime
+    command: ["python", "-m", "gridmind.dashboard.app"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      GRIDMIND_API_URL: http://api:8000
+      GRIDMIND_JOB_COMMAND: docker compose run --rm jobs
+      GRIDMIND_DASHBOARD_HOST: 0.0.0.0
+      GRIDMIND_DASHBOARD_PORT: "8501"
+      GRIDMIND_STORAGE_SECRET: ${GRIDMIND_STORAGE_SECRET:-}
+      NICEGUI_STORAGE_PATH: /tmp/nicegui
+    ports:
+      - "${GRIDMIND_BIND_ADDRESS:-127.0.0.1}:${GRIDMIND_DASHBOARD_PORT:-8501}:8501"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/health', timeout=3)"]
+
+  jobs:
+    <<: *runtime
+    profiles: ["jobs"]
+    entrypoint: ["python", "-m"]
+    command: ["scripts.prepare_data"]
+    volumes:
+      - ${GRIDMIND_DATA_DIR:-./data}:/app/data
+      - ./logs:/app/logs

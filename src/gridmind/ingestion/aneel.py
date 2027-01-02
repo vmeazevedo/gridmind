@@ -1,4 +1,5 @@
 ﻿from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import duckdb
 import requests
@@ -30,6 +31,9 @@ def get_dataset_metadata() -> dict:
 
 
 def download_dataset(force: bool = False) -> Path:
+    if RAW_FILE.is_file() and not force:
+        return RAW_FILE
+
     metadata = get_dataset_metadata()
 
     resource = next(
@@ -46,13 +50,16 @@ def download_dataset(force: bool = False) -> Path:
 
     RAW_DIR.mkdir(parents=True, exist_ok=True)
 
-    if RAW_FILE.exists() and not force:
-        return RAW_FILE
-
-    response = requests.get(resource["url"], timeout=300)
-    response.raise_for_status()
-
-    RAW_FILE.write_bytes(response.content)
+    with TemporaryDirectory(dir=RAW_DIR) as directory:
+        staged = Path(directory) / RAW_FILE.name
+        with requests.get(resource["url"], timeout=300, stream=True) as response:
+            response.raise_for_status()
+            with staged.open("wb") as output:
+                for chunk in response.iter_content(1024 * 1024):
+                    output.write(chunk)
+        if not validate_dataset(staged)["row_count"]:
+            raise ValueError("Empty ANEEL dataset")
+        staged.replace(RAW_FILE)
 
     return RAW_FILE
 

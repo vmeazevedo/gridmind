@@ -1,0 +1,15 @@
+# Allowlist keeps datasets, Git history, local backups and secrets out of the context.
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!LICENSE
+!README.md
+!src/
+!src/gridmind/
+!src/gridmind/**
+**/__pycache__/
+**/*.pyc
+**/*.egg-info/
+!scripts/
+!scripts/*.py
