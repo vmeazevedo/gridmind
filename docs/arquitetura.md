@@ -59,4 +59,4 @@ Para reproduzir um resultado, registre a revisão Git, a imagem e a referência 
 
 ## Verificação automatizada
 
-O [workflow de validação](../.github/workflows/validate.yml) executa os testes em Python 3.11 e verifica a inicialização pelo Compose em Linux. O teste de integração usa o snapshot local do repositório, espera a saúde dos serviços e compara a contagem retornada pela API com o manifesto. Os serviços de teste são encerrados ao final do job.
+O [workflow de validação](../.github/workflows/validate.yml) executa os testes em Python 3.11 e verifica a inicialização pelo Compose em Linux. O teste de integração gera dois registros sintéticos no formato bruto da ANEEL com [uma fixture](../tests/fixtures/aneel.py), executa a transformação no serviço de jobs e confere a quantidade de empreendimentos e a potência nacional pela API. Esse fluxo funciona sem acesso ao portal e sem arquivos de produção no Git. Os serviços de teste são encerrados ao final do job.

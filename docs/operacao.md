@@ -10,12 +10,12 @@ Execute os comandos na raiz do repositório. Os exemplos usam PowerShell. A inst
 
 ```powershell
 docker compose build api
-docker compose run --rm jobs scripts.prepare_data --snapshot 2027-01
+docker compose run --rm jobs
 docker compose up -d --wait --wait-timeout 120
 docker compose ps
 ```
 
-A opção `--snapshot` publica a captura escolhida como base ativa. Para obter a versão corrente pelo portal, use `docker compose run --rm jobs scripts.prepare_data --refresh` no lugar da segunda linha. Para reaproveitar os dados locais, use `docker compose run --rm jobs`. O job valida o processado existente, ou transforma o bruto local, ou baixa a base quando ambos estão ausentes.
+O job valida o Parquet processado existente. Se ele estiver ausente, transforma `data/raw/aneel_mmgd.parquet`. Se os dois arquivos estiverem ausentes, baixa a publicação da ANEEL e a processa. Para uma primeira carga sem rede, coloque o Parquet bruto oficial no caminho indicado. A opção `--refresh` força uma nova consulta ao portal.
 
 Valide o funcionamento em três etapas. A primeira verifica a API, a segunda testa o acesso do dashboard à API e a última consulta a base de MMGD.
 
@@ -26,7 +26,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/analytics/national
 Start-Process http://127.0.0.1:8501
 ```
 
-Para conferir o snapshot de exemplo, compare o campo `total_empreendimentos` com o [manifesto da captura](../data/snapshots/aneel_mmgd/2027-01.json). Uma implantação vazia pode iniciar em **Fontes públicas**. A API informa HTTP 503 nas consultas que dependem de uma base indisponível.
+Compare o campo `total_empreendimentos` da consulta nacional com a quantidade de registros impressa pelo job. Uma implantação vazia pode iniciar em **Fontes públicas**. A API informa HTTP 503 nas consultas que dependem de uma base indisponível.
 
 ## Configuração
 
@@ -61,19 +61,23 @@ O serviço `jobs` é executado sob demanda. Use um escritor por vez para cada ba
 | Revalidar a MMGD ou fazer a primeira carga | `docker compose run --rm jobs` |
 | Atualizar a MMGD com dados da ANEEL | `docker compose run --rm jobs scripts.prepare_data --refresh` |
 | Capturar o mês atual | `docker compose run --rm jobs scripts.snapshot_aneel` |
-| Fixar uma referência diária | `docker compose run --rm jobs scripts.snapshot_aneel --month 2027-01-02` |
+| Fixar uma referência diária | `docker compose run --rm jobs scripts.snapshot_aneel --month 2026-12-01` |
 | Baixar a MMGD e registrar o dia uma vez | `docker compose run --rm jobs scripts.update_snapshot_aneel` |
 | Atualizar o mercado livre | `docker compose run --rm jobs scripts.ingest_sector epe_market` |
 | Atualizar as séries setoriais em lote | `docker compose run --rm jobs scripts.ingest_sector all` |
 
 Os arquivos de entrada locais devem ficar sob a pasta de dados montada. Consulte os [exemplos por fonte](dados-e-api.md). O dashboard mantém parte das consultas em cache por até cinco minutos. Clique em **Atualizar dados** após uma carga. Se a primeira carga ocorreu com uma página aberta, recarregue o navegador para obter os novos filtros de MMGD.
 
+## Preservar o histórico local
+
+O Git ignora dados reais, manifestos, relatórios e logs. Antes de trocar de computador ou recriar o diretório de trabalho, faça uma cópia da pasta de dados. Para reproduzir uma referência, coloque o Parquet e o JSON de mesmo nome em `data/snapshots/aneel_mmgd/` e execute `docker compose run --rm jobs scripts.prepare_data --snapshot AAAA-MM`. O job confere o SHA-256 e substitui a base ativa após validar a captura.
+
 ## Atualização, backup e recuperação
 
 1. Registre a revisão atual com `git rev-parse HEAD` e a imagem com `docker compose images`. Se quiser reusar a imagem anterior, dê a ela uma tag exclusiva antes do próximo build.
 2. Pause as cargas. Copie para o backup os diretórios `processed/`, `snapshots/` e os manifestos JSON. Proteja o acesso ao bruto e ao arquivo de configuração. Guarde a revisão do código e os hashes dos dados junto ao backup.
 3. Na revisão escolhida, defina uma tag por release, por exemplo `$env:GRIDMIND_TAG = git rev-parse --short HEAD`. Execute `docker compose up -d --build --wait` e repita a verificação inicial.
-4. Para reverter a aplicação, escolha a tag local anterior com `GRIDMIND_TAG` e rode `docker compose up -d --no-build --wait`. Para reverter a MMGD, execute `docker compose run --rm jobs scripts.prepare_data --snapshot AAAA-MM` com o identificador real. Para as demais bases, restaure o Parquet correspondente do backup com os escritores parados.
+4. Para reverter a aplicação, escolha a tag local anterior com `GRIDMIND_TAG` e rode `docker compose up -d --no-build --wait`. Para reverter a MMGD, use a captura local verificada. Para as demais bases, restaure o Parquet correspondente do backup com os escritores parados.
 
 `docker compose stop` pausa os serviços. `docker compose down` remove os contêineres e a rede do projeto. A pasta montada continua no host. Os jobs encerram após executar a tarefa. O status `unhealthy` orienta o diagnóstico e a política de reinício atua quando o processo termina.
 

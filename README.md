@@ -14,11 +14,11 @@ Use contêineres Linux e Docker Compose v2.20 ou superior. Abra o PowerShell na 
 docker compose up --build -d --wait
 ```
 
-**Em uma cópia nova**, prepare primeiro os dados de MMGD. O exemplo usa o snapshot do repositório e confere o SHA-256 antes de publicar o arquivo. O parâmetro `--snapshot` substitui a base processada ativa.
+**Em uma cópia nova**, o job de preparação usa o Parquet bruto de `data/raw/` ou baixa a base da ANEEL quando necessário. Os dados e relatórios ficam no computador de cada instalação.
 
 ```powershell
 docker compose build api
-docker compose run --rm jobs scripts.prepare_data --snapshot 2027-01
+docker compose run --rm jobs
 docker compose up -d --wait
 ```
 
@@ -52,6 +52,20 @@ uv run --no-sync python -m scripts.run_local
 ```
 
 Se o ambiente virtual já estiver ativo e atualizado, use `python -m scripts.run_local`. Para executar a suíte, use `uv run --no-sync python -m pytest -q`.
+
+## Estrutura do repositório
+
+| Caminho | Conteúdo |
+|---|---|
+| [src/gridmind/](src/gridmind/) | Código da API, dashboard, cargas e modelos analíticos |
+| [scripts/](scripts/) | Comandos de execução, preparação, importação e snapshots |
+| [scripts/analysis/](scripts/analysis/) | Relatórios de MMGD pelo terminal |
+| [tests/](tests/) | Testes por área e dados sintéticos para a integração |
+| [docs/](docs/) | Guias de operação, arquitetura e dados |
+| [data/](data/) | Entrada, bases processadas e histórico local. O Git mantém apenas o diretório de montagem |
+| [.github/workflows/](.github/workflows/) | Validação automática do Python e do Docker Compose |
+
+Para consultar o resumo nacional pelo terminal, execute `docker compose run --rm jobs scripts.analysis.analyze_aneel`. Logs em `logs/` e relatórios em `reports/` são gerados localmente.
 
 ## Guias
 

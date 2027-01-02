@@ -36,19 +36,20 @@ jobs:
         run: |
           docker compose --profile jobs config --quiet
           docker compose up --build -d --wait --wait-timeout 120
-      - name: Load the repository snapshot and verify the result
+      - name: Transform synthetic MMGD data and verify the published result
         run: |
-          docker compose run --rm jobs scripts.prepare_data --snapshot 2027-01
+          docker compose run --rm -T --entrypoint python jobs - < tests/fixtures/aneel.py
+          docker compose run --rm jobs
           curl -fsS http://127.0.0.1:8000/health
           curl -fsS http://127.0.0.1:8501/health
           curl -fsS http://127.0.0.1:8501/ > /dev/null
           python - <<'PY'
           import json
           from urllib.request import urlopen
-          with open('data/snapshots/aneel_mmgd/2027-01.json') as f:
-              expected = json.load(f)['total_empreendimentos']
           with urlopen('http://127.0.0.1:8000/api/v1/analytics/national', timeout=30) as r:
-              assert json.load(r)['total_empreendimentos'] == expected
+              result = json.load(r)
+          assert result['total_empreendimentos'] == 2
+          assert result['potencia_total_mw'] == 0.4
           PY
       - if: failure()
         run: docker compose logs --tail 100

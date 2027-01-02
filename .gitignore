@@ -33,11 +33,14 @@ desktop.ini
 .coverage
 htmlcov/
 
-# Logs
+# Runtime output and local backups
 *.log
+/logs/
+/reports/
+/.gridmind-backup*/
+/aneel-parquet-archive.json
 
-# Local data
-data/raw/*
-data/processed/*
-!data/raw/.gitkeep
-!data/processed/.gitkeep
+# Keep the bind mount owned by the checkout user on Linux.
+/data/*
+!/data/.gitkeep
+*.parquet
