@@ -434,7 +434,7 @@ def build_dashboard() -> None:
         with ui.row().classes("items-center gap-2"):
             ui.label("ANEEL · MMGD").classes("text-xs gm-muted")
             ui.badge("API ONLINE", color="positive").props("outline")
-            ui.button(icon="refresh", on_click=lambda: (_cache.clear(), render_render_content.refresh())).props("flat round dense").tooltip("Atualizar dados")
+            ui.button(icon="refresh", on_click=lambda: (_cache.clear(), render_content.refresh())).props("flat round dense").tooltip("Atualizar dados")
 
     with ui.left_drawer(value=True).classes("q-pa-md"):
         ui.label("WORKSPACE").classes("gm-muted text-xs tracking-widest q-mb-sm")
