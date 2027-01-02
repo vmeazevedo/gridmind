@@ -95,6 +95,10 @@ class AnalyticsService:
 
         return self._delegate(get_market_intelligence, filters)
 
+    def get_geographic_analysis(self, filters=None):
+        from gridmind.analytics.geography import get_geographic_analysis
+        return self._delegate(get_geographic_analysis, filters)
+
     def get_temporal_analysis(self):
         from gridmind.analytics.temporal import get_temporal_analysis
         return get_temporal_analysis()

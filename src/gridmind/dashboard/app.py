@@ -16,7 +16,7 @@ from gridmind.dashboard.client import GridMindAPIClient, GridMindAPIError
 
 st.set_page_config(
     page_title="GridMind | Energy Intelligence",
-    page_icon="⚡",
+    page_icon="âš¡",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -321,21 +321,30 @@ def cached_temporal(base_url):
     return GridMindAPIClient(base_url).get("/api/v1/analytics/temporal")
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_geography(base_url, filters):
+    api = GridMindAPIClient(base_url)
+    return api.get(
+        "/api/v1/analytics/geography",
+        api.filter_params(filters),
+    )
+
+
 # ============================================================
 # FORMATTERS AND DATA HELPERS
 # ============================================================
 
 def number(value, digits=0):
     if value is None:
-        return "—"
+        return "â€”"
     try:
         value = float(value)
         if pd.isna(value):
-            return "—"
+            return "â€”"
         raw = f"{value:,.{digits}f}"
         return raw.replace(",", "X").replace(".", ",").replace("X", ".")
     except (TypeError, ValueError):
-        return "—"
+        return "â€”"
 
 
 def integer(value):
@@ -417,26 +426,26 @@ def standard_rename(df):
     names = {
         "uf": "Estado",
         "modalidade": "Modalidade",
-        "fonte_geracao": "Fonte de geração",
+        "fonte_geracao": "Fonte de geraÃ§Ã£o",
         "classe_consumo": "Classe de consumo",
         "distribuidora_nome": "Distribuidora",
-        "distribuidora_codigo": "Código",
+        "distribuidora_codigo": "CÃ³digo",
         "total_empreendimentos": "Empreendimentos",
-        "potencia_total_mw": "Potência (MW)",
-        "potencia_media_kw": "Média (kW)",
-        "participacao_percentual": "Participação (%)",
-        "posicao": "Posição",
+        "potencia_total_mw": "PotÃªncia (MW)",
+        "potencia_media_kw": "MÃ©dia (kW)",
+        "participacao_percentual": "ParticipaÃ§Ã£o (%)",
+        "posicao": "PosiÃ§Ã£o",
         "porte": "Porte",
         "total_outliers": "Outliers",
         "outliers_percentual": "Outliers (%)",
-        "total_potencias_extremas": "Potências extremas",
+        "total_potencias_extremas": "PotÃªncias extremas",
         "limite_superior_kw": "Limite superior (kW)",
         "q1_kw": "Q1 (kW)",
         "q3_kw": "Q3 (kW)",
         "status": "Status",
         "rule_id": "Regra",
         "severity": "Severidade",
-        "description": "Descrição",
+        "description": "DescriÃ§Ã£o",
         "observed": "Observado",
         "total": "Total",
         "passed": "Aprovado",
@@ -646,10 +655,10 @@ def heatmap(data, row, column, value, height=560):
 
 def page_overview(data):
     title_block(
-        "GRIDMIND / 01 — INTELIGÊNCIA ENERGÉTICA",
-        "Geração distribuída no Brasil",
-        "Visão executiva do mercado de micro e minigeração distribuída. "
-        "Explore escala, distribuição regional e estrutura competitiva.",
+        "GRIDMIND / 01 â€” INTELIGÃŠNCIA ENERGÃ‰TICA",
+        "GeraÃ§Ã£o distribuÃ­da no Brasil",
+        "VisÃ£o executiva do mercado de micro e minigeraÃ§Ã£o distribuÃ­da. "
+        "Explore escala, distribuiÃ§Ã£o regional e estrutura competitiva.",
     )
 
     n = data["national"]
@@ -658,17 +667,17 @@ def page_overview(data):
     st.markdown("")
     metric_row([
         ("Empreendimentos", integer(n.get("total_empreendimentos")), None),
-        ("Potência instalada", f'{number(n.get("potencia_total_mw"), 2)} MW', None),
-        ("Potência média", f'{number(n.get("potencia_media_kw"), 2)} kW', None),
-        ("Municípios", integer(n.get("municipios")), None),
+        ("PotÃªncia instalada", f'{number(n.get("potencia_total_mw"), 2)} MW', None),
+        ("PotÃªncia mÃ©dia", f'{number(n.get("potencia_media_kw"), 2)} kW', None),
+        ("MunicÃ­pios", integer(n.get("municipios")), None),
     ])
 
     st.markdown("")
     metric_row([
         ("Estados", integer(n.get("estados")), None),
         ("Distribuidoras", integer(n.get("distribuidoras")), None),
-        ("CR4", percent(m.get("cr4_percentual"), 2), "Participação das quatro maiores distribuidoras."),
-        ("HHI", number(m.get("hhi"), 0), "Índice Herfindahl-Hirschman."),
+        ("CR4", percent(m.get("cr4_percentual"), 2), "ParticipaÃ§Ã£o das quatro maiores distribuidoras."),
+        ("HHI", number(m.get("hhi"), 0), "Ãndice Herfindahl-Hirschman."),
     ])
 
     st.divider()
@@ -676,7 +685,7 @@ def page_overview(data):
     left, right = st.columns([1.25, .85], gap="large")
 
     with left:
-        section("Potência instalada por estado", "Ranking nacional — MW")
+        section("PotÃªncia instalada por estado", "Ranking nacional â€” MW")
         bar_chart(
             data["states"],
             "uf",
@@ -686,7 +695,7 @@ def page_overview(data):
         )
 
     with right:
-        section("Composição por modalidade", "Participação na potência instalada")
+        section("ComposiÃ§Ã£o por modalidade", "ParticipaÃ§Ã£o na potÃªncia instalada")
         donut_chart(
             data["modalities"],
             "modalidade",
@@ -694,7 +703,7 @@ def page_overview(data):
             height=340,
         )
 
-        section("Fontes de geração", "Distribuição da capacidade instalada")
+        section("Fontes de geraÃ§Ã£o", "DistribuiÃ§Ã£o da capacidade instalada")
         donut_chart(
             data["sources"],
             "fonte_geracao",
@@ -716,10 +725,10 @@ def page_overview(data):
 
 def page_market(data, cross):
     title_block(
-        "GRIDMIND / 02 — MARKET INTELLIGENCE",
+        "GRIDMIND / 02 â€” MARKET INTELLIGENCE",
         "Estrutura do mercado",
-        "Concentração, participação e posicionamento das distribuidoras "
-        "no mercado brasileiro de geração distribuída.",
+        "ConcentraÃ§Ã£o, participaÃ§Ã£o e posicionamento das distribuidoras "
+        "no mercado brasileiro de geraÃ§Ã£o distribuÃ­da.",
     )
 
     concentration = data["concentration"]
@@ -829,7 +838,7 @@ def page_market(data, cross):
     left, right = st.columns([1.25, .75], gap="large")
 
     with left:
-        section("Ranking de distribuidoras", "Top 25 por potência instalada (MW)")
+        section("Ranking de distribuidoras", "Top 25 por potÃªncia instalada (MW)")
         bar_chart(
             distributors,
             "distribuidora_nome",
@@ -839,7 +848,7 @@ def page_market(data, cross):
         )
 
     with right:
-        section("Participação das maiores", "Concentração da potência instalada")
+        section("ParticipaÃ§Ã£o das maiores", "ConcentraÃ§Ã£o da potÃªncia instalada")
         if not ranking.empty:
             top = ranking.head(8).copy()
             total_share = float(top["participacao_percentual"].sum())
@@ -856,7 +865,7 @@ def page_market(data, cross):
                 height=430,
             )
 
-        section("Leitura de concentração")
+        section("Leitura de concentraÃ§Ã£o")
         st.markdown(
             f"""
             - **CR4:** {percent(concentration.get("cr4_percentual"), 2)}
@@ -865,13 +874,13 @@ def page_market(data, cross):
             """
         )
         st.caption(
-            "CR4 e CR10 medem a participação conjunta das maiores "
-            "distribuidoras. HHI é calculado pela soma dos quadrados "
-            "das participações percentuais."
+            "CR4 e CR10 medem a participaÃ§Ã£o conjunta das maiores "
+            "distribuidoras. HHI Ã© calculado pela soma dos quadrados "
+            "das participaÃ§Ãµes percentuais."
         )
 
     st.divider()
-    section("Distribuidoras × modalidades", "Estrutura do portfólio por distribuidora")
+    section("Distribuidoras Ã— modalidades", "Estrutura do portfÃ³lio por distribuidora")
     cross_df = frame(cross.get("distributors_modalities", []))
     if not cross_df.empty:
         top_codes = (
@@ -897,7 +906,7 @@ def page_market(data, cross):
                 620,
             )
 
-    with st.expander("Ranking de participação de mercado"):
+    with st.expander("Ranking de participaÃ§Ã£o de mercado"):
         table(ranking, 560)
 
 
@@ -907,10 +916,10 @@ def page_market(data, cross):
 
 def page_generation(data, cross):
     title_block(
-        "GRIDMIND / 03 — GENERATION INTELLIGENCE",
-        "Perfil da geração",
-        "Composição tecnológica, modalidades de compensação e "
-        "distribuição regional da potência instalada.",
+        "GRIDMIND / 03 â€” GENERATION INTELLIGENCE",
+        "Perfil da geraÃ§Ã£o",
+        "ComposiÃ§Ã£o tecnolÃ³gica, modalidades de compensaÃ§Ã£o e "
+        "distribuiÃ§Ã£o regional da potÃªncia instalada.",
     )
 
     modalities = frame(data["modalities"])
@@ -919,9 +928,9 @@ def page_generation(data, cross):
 
     total_power = data["national"].get("potencia_total_mw", 0)
     metric_row([
-        ("Potência instalada", f"{number(total_power, 2)} MW", None),
+        ("PotÃªncia instalada", f"{number(total_power, 2)} MW", None),
         ("Modalidades", integer(len(modalities)), None),
-        ("Fontes de geração", integer(len(sources)), None),
+        ("Fontes de geraÃ§Ã£o", integer(len(sources)), None),
         ("Estados", integer(data["national"].get("estados")), None),
     ])
 
@@ -929,14 +938,14 @@ def page_generation(data, cross):
 
     left, right = st.columns(2, gap="large")
     with left:
-        section("Modalidades", "Participação na potência instalada")
+        section("Modalidades", "ParticipaÃ§Ã£o na potÃªncia instalada")
         donut_chart(modalities, "modalidade", "potencia_total_mw", 390)
     with right:
-        section("Fontes de geração", "Composição tecnológica")
+        section("Fontes de geraÃ§Ã£o", "ComposiÃ§Ã£o tecnolÃ³gica")
         donut_chart(sources, "fonte_geracao", "potencia_total_mw", 390)
 
     st.divider()
-    section("Distribuição estadual por modalidade", "Potência instalada (MW)")
+    section("DistribuiÃ§Ã£o estadual por modalidade", "PotÃªncia instalada (MW)")
     heatmap(
         states_modalities,
         "uf",
@@ -977,10 +986,10 @@ def page_generation(data, cross):
 
 def page_consumption(data):
     title_block(
-        "GRIDMIND / 04 — CONSUMPTION INTELLIGENCE",
+        "GRIDMIND / 04 â€” CONSUMPTION INTELLIGENCE",
         "Perfil de consumo",
-        "Distribuição da geração distribuída entre classes de consumo "
-        "e suas diferenças regionais.",
+        "DistribuiÃ§Ã£o da geraÃ§Ã£o distribuÃ­da entre classes de consumo "
+        "e suas diferenÃ§as regionais.",
     )
 
     classes = frame(data["classes"])
@@ -997,7 +1006,7 @@ def page_consumption(data):
     metric_row([
         ("Classes identificadas", integer(len(classes)), None),
         ("Empreendimentos", integer(total), None),
-        ("Potência instalada", f"{number(power, 2)} MW", None),
+        ("PotÃªncia instalada", f"{number(power, 2)} MW", None),
         ("Maior classe", str(classes.iloc[0]["classe_consumo"]), None),
     ])
 
@@ -1005,7 +1014,7 @@ def page_consumption(data):
 
     left, right = st.columns([1.1, .9], gap="large")
     with left:
-        section("Potência por classe de consumo", "MW")
+        section("PotÃªncia por classe de consumo", "MW")
         bar_chart(
             classes,
             "classe_consumo",
@@ -1014,7 +1023,7 @@ def page_consumption(data):
             limit=20,
         )
     with right:
-        section("Participação por classe", "Participação na potência instalada")
+        section("ParticipaÃ§Ã£o por classe", "ParticipaÃ§Ã£o na potÃªncia instalada")
         donut_chart(
             classes,
             "classe_consumo",
@@ -1023,7 +1032,7 @@ def page_consumption(data):
         )
 
     st.divider()
-    section("Classes por estado", "Mapa de intensidade — potência instalada (MW)")
+    section("Classes por estado", "Mapa de intensidade â€” potÃªncia instalada (MW)")
     heatmap(
         states_classes,
         "uf",
@@ -1033,7 +1042,7 @@ def page_consumption(data):
     )
 
     st.divider()
-    section("Classe de consumo × modalidade")
+    section("Classe de consumo Ã— modalidade")
     heatmap(
         classes_modalities,
         "classe_consumo",
@@ -1200,12 +1209,6 @@ def page_temporal(report):
         line={"color": GREEN, "width": 3},
         marker={"size": 8},
     ))
-    fig.add_vline(
-        x=selected_key,
-        line_dash="dash",
-        line_color=AMBER,
-        annotation_text="Competencia selecionada",
-    )
     base_figure(fig, 390)
     fig.update_layout(
         yaxis_title="Empreendimentos",
@@ -1226,7 +1229,6 @@ def page_temporal(report):
             line={"color": CYAN, "width": 3},
             marker={"size": 8},
         ))
-        fig.add_vline(x=selected_key, line_dash="dash", line_color=AMBER)
         base_figure(fig, 350)
         fig.update_layout(yaxis_title="MW", xaxis_title="Mes")
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
@@ -1243,7 +1245,6 @@ def page_temporal(report):
                 y=changes["variacao_potencia_mw"],
                 marker_color=CYAN,
             ))
-            fig.add_vline(x=selected_key, line_dash="dash", line_color=AMBER)
             base_figure(fig, 350)
             fig.update_layout(yaxis_title="Variacao (MW)", xaxis_title="Mes")
             st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
@@ -1283,23 +1284,23 @@ def page_temporal(report):
 
 def page_outliers(api_url, filters):
     title_block(
-        "GRIDMIND / 05 — STATISTICAL DIAGNOSTICS",
-        "Anomalias de potência",
-        "Identificação estatística de valores extremos por modalidade "
-        "e porte, utilizando IQR sobre o logaritmo natural da potência.",
+        "GRIDMIND / 05 â€” STATISTICAL DIAGNOSTICS",
+        "Anomalias de potÃªncia",
+        "IdentificaÃ§Ã£o estatÃ­stica de valores extremos por modalidade "
+        "e porte, utilizando IQR sobre o logaritmo natural da potÃªncia.",
     )
 
-    with st.expander("Parâmetros da análise", expanded=True):
+    with st.expander("ParÃ¢metros da anÃ¡lise", expanded=True):
         a, b = st.columns(2)
         min_group = a.number_input(
-            "Tamanho mínimo do grupo",
+            "Tamanho mÃ­nimo do grupo",
             min_value=1,
             max_value=100000,
             value=30,
             step=5,
         )
         threshold = b.number_input(
-            "Limite de potência extrema (kW)",
+            "Limite de potÃªncia extrema (kW)",
             min_value=1.0,
             max_value=10000000.0,
             value=4000.0,
@@ -1307,7 +1308,7 @@ def page_outliers(api_url, filters):
         )
 
     try:
-        with st.spinner("Executando análise estatística..."):
+        with st.spinner("Executando anÃ¡lise estatÃ­stica..."):
             report = cached_outliers(
                 api_url,
                 filters,
@@ -1315,15 +1316,15 @@ def page_outliers(api_url, filters):
                 float(threshold),
             )
     except GridMindAPIError as exc:
-        st.error("Não foi possível executar a análise de anomalias.")
+        st.error("NÃ£o foi possÃ­vel executar a anÃ¡lise de anomalias.")
         st.code(str(exc))
         return
 
     metric_row([
         ("Registros analisados", integer(report.get("total_registros")), None),
-        ("Registros válidos", integer(report.get("registros_validos")), None),
-        ("Registros inválidos", integer(report.get("registros_invalidos")), None),
-        ("Potências extremas", integer(report.get("total_potencias_extremas")), None),
+        ("Registros vÃ¡lidos", integer(report.get("registros_validos")), None),
+        ("Registros invÃ¡lidos", integer(report.get("registros_invalidos")), None),
+        ("PotÃªncias extremas", integer(report.get("total_potencias_extremas")), None),
     ])
 
     groups = frame(report.get("grupos", []))
@@ -1338,8 +1339,8 @@ def page_outliers(api_url, filters):
 
     metric_row([
         ("Grupos identificados", integer(len(groups)), None),
-        ("Grupos elegíveis", integer(len(eligible)), None),
-        ("Outliers estatísticos", integer(total_outliers), None),
+        ("Grupos elegÃ­veis", integer(len(eligible)), None),
+        ("Outliers estatÃ­sticos", integer(total_outliers), None),
         ("Limite extremo", f"{number(threshold, 0)} kW", None),
     ])
 
@@ -1364,14 +1365,14 @@ def page_outliers(api_url, filters):
     table(groups, 620)
 
     st.warning(
-        "Outlier estatístico não representa, isoladamente, irregularidade "
-        "regulatória ou erro cadastral. A classificação indica valores "
-        "atípicos em relação ao grupo analisado."
+        "Outlier estatÃ­stico nÃ£o representa, isoladamente, irregularidade "
+        "regulatÃ³ria ou erro cadastral. A classificaÃ§Ã£o indica valores "
+        "atÃ­picos em relaÃ§Ã£o ao grupo analisado."
     )
 
     st.caption(
-        f"Método: {report.get('metodo', 'N/D')} · "
-        f"Tamanho mínimo: {report.get('min_group_size', min_group)}"
+        f"MÃ©todo: {report.get('metodo', 'N/D')} Â· "
+        f"Tamanho mÃ­nimo: {report.get('min_group_size', min_group)}"
     )
 
 
@@ -1381,13 +1382,13 @@ def page_outliers(api_url, filters):
 
 def page_quality(api):
     title_block(
-        "GRIDMIND / 06 — DATA GOVERNANCE",
+        "GRIDMIND / 06 â€” DATA GOVERNANCE",
         "Qualidade e confiabilidade",
-        "Avaliação independente dos filtros analíticos. "
-        "As regras são executadas sobre a base integral.",
+        "AvaliaÃ§Ã£o independente dos filtros analÃ­ticos. "
+        "As regras sÃ£o executadas sobre a base integral.",
     )
 
-    if st.button("Executar avaliação completa", type="primary"):
+    if st.button("Executar avaliaÃ§Ã£o completa", type="primary"):
         try:
             with st.spinner("Executando regras de qualidade sobre o dataset..."):
                 st.session_state["quality_report"] = api.quality()
@@ -1400,7 +1401,7 @@ def page_quality(api):
 
     report = st.session_state.get("quality_report")
     if not report:
-        st.info("Execute a avaliação para carregar o relatório de qualidade.")
+        st.info("Execute a avaliaÃ§Ã£o para carregar o relatÃ³rio de qualidade.")
         return
 
     summary = report.get("summary", {})
@@ -1408,11 +1409,11 @@ def page_quality(api):
     status = summary.get("status", "unknown")
 
     if status == "passed":
-        st.success("BASE APROVADA — Nenhuma observação de erro ou alerta.")
+        st.success("BASE APROVADA â€” Nenhuma observaÃ§Ã£o de erro ou alerta.")
     elif status == "warning":
-        st.warning("ATENÇÃO — Foram identificadas observações que exigem revisão.")
+        st.warning("ATENÃ‡ÃƒO â€” Foram identificadas observaÃ§Ãµes que exigem revisÃ£o.")
     else:
-        st.error("FALHAS IDENTIFICADAS — Existem observações classificadas como erro.")
+        st.error("FALHAS IDENTIFICADAS â€” Existem observaÃ§Ãµes classificadas como erro.")
 
     metric_row([
         ("Registros", integer(metadata.get("total_records")), None),
@@ -1422,9 +1423,9 @@ def page_quality(api):
     ])
 
     metric_row([
-        ("Observações de erro", integer(summary.get("error_observations")), None),
-        ("Observações de alerta", integer(summary.get("warning_observations")), None),
-        ("Períodos de referência", integer(metadata.get("reference_period_count")), None),
+        ("ObservaÃ§Ãµes de erro", integer(summary.get("error_observations")), None),
+        ("ObservaÃ§Ãµes de alerta", integer(summary.get("warning_observations")), None),
+        ("PerÃ­odos de referÃªncia", integer(metadata.get("reference_period_count")), None),
         ("Status", str(status).upper(), None),
     ])
 
@@ -1432,7 +1433,7 @@ def page_quality(api):
     checks = frame(report.get("checks", []))
 
     if not checks.empty:
-        section("Resultado das regras", "Observações por regra de validação")
+        section("Resultado das regras", "ObservaÃ§Ãµes por regra de validaÃ§Ã£o")
         checks = checks.sort_values(
             ["severity", "observed"],
             ascending=[True, False],
@@ -1442,7 +1443,7 @@ def page_quality(api):
         if not chart_data.empty:
             chart_data["rule_label"] = (
                 chart_data["rule_id"].astype(str)
-                + " — "
+                + " â€” "
                 + chart_data["description"].astype(str)
             )
             bar_chart(
@@ -1454,7 +1455,7 @@ def page_quality(api):
                 color=RED,
             )
         else:
-            st.success("Todas as regras foram aprovadas sem observações.")
+            st.success("Todas as regras foram aprovadas sem observaÃ§Ãµes.")
 
         table(checks, 650)
 
@@ -1486,13 +1487,164 @@ def page_quality(api):
     with st.expander("Metadados do dataset"):
         st.json(metadata)
 
-    with st.expander("Proveniência"):
+    with st.expander("ProveniÃªncia"):
         st.json(report.get("provenance", {}))
 
     st.caption(f"Processado em: {report.get('processed_at', 'N/D')}")
 
 
 # ============================================================
+
+
+# ============================================================
+# PAGE: GEOGRAPHIC INTELLIGENCE
+# ============================================================
+
+def page_geography(report):
+    title_block(
+        "GRIDMIND / 06 — GEOGRAPHIC INTELLIGENCE",
+        "Geografia da geração distribuída",
+        "Distribuição territorial da potência instalada e concentração "
+        "municipal observada no cadastro da ANEEL.",
+    )
+
+    states = frame(report.get("estados", []))
+    municipalities = frame(report.get("municipios_top", []))
+
+    if states.empty:
+        empty_state("Não existem dados geográficos para os filtros selecionados.")
+        return
+
+    metric_row([
+        ("Estados identificados", integer(report.get("total_estados")), None),
+        ("Municípios com MMGD", integer(report.get("total_municipios_com_mmgd")), None),
+        ("Potência instalada", f'{number(report.get("potencia_total_mw"), 2)} MW', None),
+        ("Municípios no ranking", integer(len(municipalities)), None),
+    ])
+
+    st.divider()
+    section(
+        "Intensidade por estado",
+        "Marcadores nos centroides aproximados das UFs. "
+        "O tamanho representa a potência instalada.",
+    )
+
+    map_data = states.dropna(subset=["latitude", "longitude"]).copy()
+    if not map_data.empty:
+        map_data = clean_numeric(
+            map_data,
+            ["latitude", "longitude", "potencia_total_mw"],
+        )
+        max_power = max(float(map_data["potencia_total_mw"].max()), 0.001)
+        marker_sizes = [
+            8 + 25 * (max(float(value), 0) / max_power) ** 0.5
+            for value in map_data["potencia_total_mw"]
+        ]
+
+        fig = go.Figure(go.Scattergeo(
+            lat=map_data["latitude"],
+            lon=map_data["longitude"],
+            text=map_data["uf"],
+            mode="markers+text",
+            textposition="top center",
+            marker={
+                "size": marker_sizes,
+                "color": map_data["potencia_total_mw"],
+                "colorscale": "Viridis",
+                "showscale": True,
+                "colorbar": {"title": "MW"},
+                "line": {"color": "#dce7df", "width": 0.7},
+                "opacity": 0.88,
+            },
+            customdata=map_data[
+                ["total_empreendimentos", "municipios", "participacao_percentual"]
+            ],
+            hovertemplate=(
+                "<b>%{text}</b><br>"
+                "Potência: %{marker.color:.2f} MW<br>"
+                "Empreendimentos: %{customdata[0]:,.0f}<br>"
+                "Municípios: %{customdata[1]:,.0f}<br>"
+                "Participação nacional: %{customdata[2]:.2f}%"
+                "<extra></extra>"
+            ),
+        ))
+        fig.update_layout(
+            template="plotly_dark",
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            height=620,
+            margin={"l": 10, "r": 10, "t": 15, "b": 10},
+            geo={
+                "scope": "south america",
+                "center": {"lat": -14, "lon": -53},
+                "projection": {"type": "mercator", "scale": 2.6},
+                "showland": True,
+                "landcolor": "#17211b",
+                "showocean": True,
+                "oceancolor": "#090d0b",
+                "showcountries": True,
+                "countrycolor": "#53675a",
+                "showsubunits": True,
+                "subunitcolor": "#405347",
+                "bgcolor": "rgba(0,0,0,0)",
+                "lataxis": {"range": [-35, 7]},
+                "lonaxis": {"range": [-75, -32]},
+            },
+        )
+        st.plotly_chart(
+            fig,
+            width="stretch",
+            config={"displayModeBar": False, "responsive": True},
+        )
+    else:
+        st.warning("Não há UFs com coordenadas de referência disponíveis.")
+
+    st.divider()
+    left, right = st.columns(2, gap="large")
+
+    with left:
+        section("Ranking estadual", "Potência instalada (MW)")
+        bar_chart(states, "uf", "potencia_total_mw", height=700, limit=27)
+
+    with right:
+        section("Participação estadual", "Participação na potência nacional (%)")
+        bar_chart(
+            states,
+            "uf",
+            "participacao_percentual",
+            height=700,
+            limit=27,
+            color=CYAN,
+        )
+
+    st.divider()
+    section(
+        "Municípios com maior potência instalada",
+        "Top 100 municípios identificados na base, respeitando os filtros globais.",
+    )
+    if not municipalities.empty:
+        table(
+            municipalities,
+            620,
+            rename={
+                "uf": "UF",
+                "municipio": "Município",
+                "municipio_codigo": "Código IBGE",
+                "total_empreendimentos": "Empreendimentos",
+                "potencia_total_mw": "Potência (MW)",
+            },
+        )
+
+    with st.expander("Metodologia e limitações geográficas"):
+        st.json(report.get("metodologia", {}))
+        st.caption(
+            "O mapa utiliza centroides estaduais aproximados. "
+            "Não representa a localização física dos empreendimentos. "
+            "A base cadastral não fornece, nesta implementação, "
+            "coordenadas geográficas validadas para cada instalação."
+        )
+
+
 # APPLICATION SHELL
 # ============================================================
 
@@ -1507,17 +1659,18 @@ try:
     options = cached_filter_options(API_URL)
 
 except GridMindAPIError as exc:
-    st.error("Não foi possível conectar à GridMind API.")
+    st.error("NÃ£o foi possÃ­vel conectar Ã  GridMind API.")
     st.code(str(exc))
     st.info("Inicie a API antes do dashboard.")
     st.stop()
 
 
 PAGES = [
-    "Visão geral",
+    "VisÃ£o geral",
     "Mercado",
-    "Geração",
+    "GeraÃ§Ã£o",
     "Consumo",
+    "Geografia",
     "Evolucao temporal",
     "Anomalias",
     "Qualidade",
@@ -1527,12 +1680,12 @@ with st.sidebar:
     st.markdown(
         """
         <div style="padding:8px 0 15px;">
-            <div class="gm-brand">⚡ GRIDMIND</div>
+            <div class="gm-brand">âš¡ GRIDMIND</div>
             <div style="font-size:1.13rem;font-weight:800;line-height:1.25;margin-top:9px;">
                 Energy<br>Intelligence
             </div>
             <div class="gm-sidebar-caption" style="margin-top:9px;">
-                Brazil · Distributed Generation
+                Brazil Â· Distributed Generation
             </div>
         </div>
         """,
@@ -1543,7 +1696,7 @@ with st.sidebar:
     st.markdown('<div class="gm-sidebar-caption">Workspace</div>', unsafe_allow_html=True)
 
     page = st.radio(
-        "Navegação",
+        "NavegaÃ§Ã£o",
         PAGES,
         label_visibility="collapsed",
     )
@@ -1575,7 +1728,7 @@ with st.sidebar:
     }
 
     active_filters = sum(bool(values) for values in selected_filters.values())
-    st.caption(f"{active_filters} dimensões com filtros ativos")
+    st.caption(f"{active_filters} dimensÃµes com filtros ativos")
 
     if st.button("Limpar filtros", use_container_width=True):
         for key in ("ufs", "modalidades", "classes_consumo", "distribuidoras"):
@@ -1584,7 +1737,7 @@ with st.sidebar:
 
     st.divider()
     st.markdown('<div class="gm-sidebar-caption">Fonte</div>', unsafe_allow_html=True)
-    st.caption("ANEEL · Micro e Minigeração Distribuída")
+    st.caption("ANEEL Â· Micro e MinigeraÃ§Ã£o DistribuÃ­da")
     st.caption("API")
     st.code(API_URL, language=None)
 
@@ -1594,12 +1747,13 @@ with st.sidebar:
         cached_consumption_data.clear()
         cached_cross_data.clear()
         cached_outliers.clear()
+        cached_geography.clear()
         st.session_state.pop("quality_report", None)
         st.rerun()
 
     st.divider()
-    st.caption("Cache analítico · 5 minutos")
-    st.caption("GridMind · Data platform")
+    st.caption("Cache analÃ­tico Â· 5 minutos")
+    st.caption("GridMind Â· Data platform")
 
 
 # ============================================================
@@ -1608,6 +1762,15 @@ with st.sidebar:
 
 if page == "Qualidade":
     page_quality(api)
+
+elif page == "Geografia":
+    try:
+        with st.spinner("Consultando distribuição geográfica..."):
+            geography = cached_geography(API_URL, selected_filters)
+        page_geography(geography)
+    except GridMindAPIError as exc:
+        st.error("Falha ao carregar a análise geográfica.")
+        st.code(str(exc))
 
 elif page == "Evolucao temporal":
     try:
@@ -1623,17 +1786,17 @@ elif page == "Anomalias":
 
 else:
     try:
-        with st.spinner("Consultando indicadores analíticos..."):
+        with st.spinner("Consultando indicadores analÃ­ticos..."):
             data = cached_common_data(API_URL, selected_filters)
 
-        if page == "Visão geral":
+        if page == "VisÃ£o geral":
             page_overview(data)
 
         elif page == "Mercado":
             cross = cached_cross_data(API_URL, selected_filters)
             page_market(data, cross)
 
-        elif page == "Geração":
+        elif page == "GeraÃ§Ã£o":
             cross = cached_cross_data(API_URL, selected_filters)
             page_generation(data, cross)
 
@@ -1642,10 +1805,10 @@ else:
             page_consumption(consumption)
 
     except GridMindAPIError as exc:
-        st.error("Falha ao carregar os dados analíticos.")
+        st.error("Falha ao carregar os dados analÃ­ticos.")
         st.code(str(exc))
         st.info(
-            "Verifique se a API está ativa e se o dataset Parquet "
+            "Verifique se a API estÃ¡ ativa e se o dataset Parquet "
             "foi processado."
         )
 
@@ -1653,7 +1816,7 @@ else:
 st.markdown(
     """
     <div class="gm-footer">
-        GRIDMIND · ENERGY INTELLIGENCE · PUBLIC ANEEL DATA · BRAZIL
+        GRIDMIND Â· ENERGY INTELLIGENCE Â· PUBLIC ANEEL DATA Â· BRAZIL
     </div>
     """,
     unsafe_allow_html=True,

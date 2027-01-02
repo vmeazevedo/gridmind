@@ -155,6 +155,14 @@ def market_concentration(
     )
 
 
+@router.get("/geography")
+def geographic_analysis(
+    filters: dict = Depends(get_analytics_filters),
+    service: AnalyticsService = Depends(get_analytics_service),
+):
+    return execute_analytics(service.get_geographic_analysis, filters)
+
+
 @router.get("/temporal")
 def temporal_analysis(
     service: AnalyticsService = Depends(get_analytics_service),

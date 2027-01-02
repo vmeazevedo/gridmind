@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 import shutil
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -23,13 +24,20 @@ def sha256(path: Path) -> str:
 
 
 def capture(month: str, replace: bool = False) -> Path:
-    try:
-        parsed = datetime.strptime(month, "%Y-%m")
-    except ValueError as exc:
-        raise ValueError("Mes deve estar no formato AAAA-MM.") from exc
+    if not re.fullmatch(r"\d{4}-\d{2}(?:-\d{2})?", month):
+        raise ValueError("Identificador deve ser AAAA-MM ou AAAA-MM-DD.")
 
-    if parsed.strftime("%Y-%m") != month:
-        raise ValueError("Mes invalido.")
+    try:
+        parsed = datetime.strptime(
+            month,
+            "%Y-%m-%d" if len(month) == 10 else "%Y-%m",
+        )
+    except ValueError as exc:
+        raise ValueError("Data de snapshot invalida.") from exc
+
+    expected = "%Y-%m-%d" if len(month) == 10 else "%Y-%m"
+    if parsed.strftime(expected) != month:
+        raise ValueError("Identificador de snapshot invalido.")
 
     if not SOURCE.is_file():
         raise FileNotFoundError(
@@ -75,7 +83,8 @@ def capture(month: str, replace: bool = False) -> Path:
     temporary.replace(destination)
 
     metadata = {
-        "mes_referencia_captura": month,
+        "mes_referencia_captura": month[:7],
+        "snapshot_id": month,
         "capturado_em_utc": datetime.now(timezone.utc).isoformat(),
         "arquivo_origem": str(SOURCE),
         "arquivo_snapshot": destination.name,
@@ -86,10 +95,12 @@ def capture(month: str, replace: bool = False) -> Path:
         "tipo": "snapshot_integral_parquet_analitico",
     }
 
-    metadata_path.write_text(
+    metadata_temporary = metadata_path.with_suffix(".json.tmp")
+    metadata_temporary.write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    metadata_temporary.replace(metadata_path)
 
     print(json.dumps(metadata, ensure_ascii=False, indent=2))
     return destination
@@ -102,7 +113,7 @@ def main():
     parser.add_argument(
         "--month",
         default=date.today().strftime("%Y-%m"),
-        help="Mes da captura no formato AAAA-MM. Padrao: mes atual.",
+        help="Identificador AAAA-MM ou AAAA-MM-DD. Padrao: mes atual.",
     )
     parser.add_argument(
         "--replace",
